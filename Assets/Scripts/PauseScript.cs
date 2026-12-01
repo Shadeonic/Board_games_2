@@ -4,7 +4,7 @@ using static UnityEngine.Rendering.DebugUI;
 public class PauseScript : MonoBehaviour
 {
     public GameObject pausePanel;
-    void Start()
+    void Awake()
     {
         if (pausePanel == null)
         {
@@ -20,5 +20,10 @@ public class PauseScript : MonoBehaviour
             // pause panel
             pausePanel.SetActive(!pausePanel.activeSelf);
         }
+    }
+
+    public void pause()
+    {
+        pausePanel.SetActive(!pausePanel.activeSelf);
     }
 }
