@@ -188,6 +188,7 @@ GameObject:
   - component: {fileID: 6645633464774518979}
   - component: {fileID: 6052258972947649354}
   - component: {fileID: 3981759458281613434}
+  - component: {fileID: 4435599645295080948}
   m_Layer: 0
   m_Name: EvilManPlayer
   m_TagString: Untagged
@@ -298,5 +299,17 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 25b907658df66c14b9a95f35f4fc4867, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &4435599645295080948
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4996843249703022582}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b508a7ae4beadfc4f9332ff6a6aa2048, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 

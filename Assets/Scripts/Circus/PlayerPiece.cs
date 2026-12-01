@@ -1,0 +1,69 @@
+using System.Collections;
+using UnityEngine;
+
+public class PlayerPiece : MonoBehaviour
+{
+    public BoardManager board;
+    public int currentIndex = 0;
+    public float moveSpeed = 1f;      // soļi sekunde
+    public float hopHeight = 0.5f;    // 
+    public float heightOffset = 0.5f; // uz tile, ne ieksa vai zem
+
+    private bool isMoving;
+
+    void Start()
+    {
+        if (board == null)
+            board = FindFirstObjectByType<BoardManager>();
+
+        transform.position = TilePos(0);
+    }
+
+    // Other scripts (dice, GameManager) call this to make the player walk
+    public void Walk(int steps)
+    {
+        if (!isMoving)
+            StartCoroutine(Move(steps));
+    }
+
+    // +steps = forward, -steps = back
+    public IEnumerator Move(int steps)
+    {
+        isMoving = true;
+        int dir = steps > 0 ? 1 : -1;
+
+        for (int i = 0; i < Mathf.Abs(steps); i++)
+        {
+            int next = currentIndex + dir;
+            if (next < 0 || next >= board.tiles.Count) break;   // board edge
+
+            yield return StartCoroutine(StepTo(next));
+            currentIndex = next;
+        }
+
+        isMoving = false;
+        Debug.Log(name + " landed on tile " + currentIndex + " (" + board.tiles[currentIndex].type + ")");
+    }
+
+    // One hop from current position to one tile
+    IEnumerator StepTo(int index)
+    {
+        Vector3 start = transform.position;
+        Vector3 end = TilePos(index);
+        float t = 0f;
+
+        while (t < 1f)
+        {
+            t = Mathf.Min(t + Time.deltaTime * moveSpeed, 1f);
+            Vector3 pos = Vector3.Lerp(start, end, t);
+            pos.y += Mathf.Sin(t * Mathf.PI) * hopHeight;   // hop arc
+            transform.position = pos;
+            yield return null;   // wait one frame
+        }
+    }
+
+    Vector3 TilePos(int index)
+    {
+        return board.tiles[index].transform.position + Vector3.up * heightOffset;
+    }
+}
