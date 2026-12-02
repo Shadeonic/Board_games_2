@@ -30,7 +30,8 @@ public class DiceRollScript : MonoBehaviour
 
     void Update()
     {
-        if(rb != null)
+        if (Time.timeScale == 0f) return;
+        if (rb != null)
         {
             //if(Input.GetMouseButtonDown(0) && isLanded || Input.GetMouseButton(0) && !firstThrow)
             if (canRoll && !firstThrow && Input.GetMouseButtonDown(0))

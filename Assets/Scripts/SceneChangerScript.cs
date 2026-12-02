@@ -15,6 +15,7 @@ public class SceneChangerScript : MonoBehaviour
 
     public IEnumerator Delay(string action, int charIndex, string playerName, int playerCount)
     {
+        Time.timeScale = 1f;
         if (string.Equals(action, "quit", StringComparison.OrdinalIgnoreCase)) {
             yield return new WaitForSeconds(0.5f);
             PlayerPrefs.DeleteAll();
@@ -60,6 +61,35 @@ public class SceneChangerScript : MonoBehaviour
     public void ToLeaderboard()
     {
         StartCoroutine(Delay("leaderboard", -1, "", -1));
+    }
+
+    public static bool openedFromGame = false;
+
+    // Pause menu buttons call these
+    public void OpenSettingsOverGame()
+    {
+        openedFromGame = true;
+        SceneManager.LoadScene(1, LoadSceneMode.Additive);
+    }
+
+    public void OpenLeaderboardOverGame()
+    {
+        openedFromGame = true;
+        SceneManager.LoadScene(3, LoadSceneMode.Additive);
+    }
+
+    // The <-- arrow in Settings AND Leaderboard calls this
+    public void Back()
+    {
+        if (openedFromGame)
+        {
+            openedFromGame = false;
+            SceneManager.UnloadSceneAsync(gameObject.scene);   // close only this overlay scene
+        }
+        else
+        {
+            ToMainMenu();   // normal behavior when opened from the main menu
+        }
     }
 }
 

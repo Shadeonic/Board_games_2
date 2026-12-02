@@ -258,6 +258,7 @@ GameObject:
   - component: {fileID: 288988438}
   - component: {fileID: 288988440}
   - component: {fileID: 288988439}
+  - component: {fileID: 288988441}
   m_Layer: 5
   m_Name: TitleImage
   m_TagString: Untagged
@@ -323,6 +324,18 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 288988437}
   m_CullTransparentMesh: 1
+--- !u!114 &288988441
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 288988437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d21eccd3e542c004e94308aa51ca43ea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1 &359409790
 GameObject:
   m_ObjectHideFlags: 0
@@ -1110,7 +1123,7 @@ MonoBehaviour:
           m_CallState: 2
         - m_Target: {fileID: 1913554555}
           m_TargetAssemblyTypeName: SceneChangerScript, Assembly-CSharp
-          m_MethodName: ToMainMenu
+          m_MethodName: Back
           m_Mode: 1
           m_Arguments:
             m_ObjectArgument: {fileID: 0}
@@ -2530,7 +2543,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 10
   m_TargetDisplay: 0
 --- !u!224 &1406932002
 RectTransform:
@@ -2889,6 +2902,7 @@ MonoBehaviour:
   defaultMusicVolume: 0.3
   defaultEffectsVolume: 0.3
   defaultMusicTrack: 0
+  defaultQuality: 2
 --- !u!1 &1923173141
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,29 +1,29 @@
 using UnityEngine;
-using static UnityEngine.Rendering.DebugUI;
 
 public class PauseScript : MonoBehaviour
 {
     public GameObject pausePanel;
-    void Awake()
-    {
-        if (pausePanel == null)
-        {
-            pausePanel = GameObject.Find("pausePanel");
-        }
-    }
 
+    void Start()
+    {
+        SetPaused(false);
+    }
 
     void Update()
     {
-        if (Input.GetKeyDown(KeyCode.Escape))
-        {
-            // pause panel
-            pausePanel.SetActive(!pausePanel.activeSelf);
-        }
+        // Escape only works when Settings/Leaderboard isn't open on top
+        if (Input.GetKeyDown(KeyCode.Escape) && !SceneChangerScript.openedFromGame)
+            pause();
     }
 
-    public void pause()
+    public void pause()   // same name as before, so your button still works
     {
-        pausePanel.SetActive(!pausePanel.activeSelf);
+        SetPaused(!pausePanel.activeSelf);
+    }
+
+    void SetPaused(bool paused)
+    {
+        pausePanel.SetActive(paused);
+        Time.timeScale = paused ? 0f : 1f;
     }
 }
