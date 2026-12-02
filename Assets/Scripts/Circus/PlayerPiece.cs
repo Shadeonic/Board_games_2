@@ -7,13 +7,19 @@ public class PlayerPiece : MonoBehaviour
     public int currentIndex = 0;
     public float moveSpeed = 1f;      // soļi sekunde
     public float hopHeight = 0.5f;    // 
-    public float heightOffset = 0.5f; // uz tile, ne ieksa vai zem
+    public float heightOffset = 1f; // uz tile, ne ieksa vai zem
     public bool isBot;
     public bool skipNextTurn;
     public Vector3 standOffset; // lai nestav viens otra
     public string displayName;
+    private Animator anim;
 
     private bool isMoving;
+
+    void Awake()
+    {
+        anim = GetComponentInChildren<Animator>();
+    }
 
     void Start()
     {
@@ -34,6 +40,11 @@ public class PlayerPiece : MonoBehaviour
     public IEnumerator Move(int steps)
     {
         isMoving = true;
+        if (anim != null)
+        {
+            anim.SetBool("Idle", false);
+            anim.SetBool("Walk", true);
+        }
         int dir = steps > 0 ? 1 : -1;
 
         for (int i = 0; i < Mathf.Abs(steps); i++)
@@ -45,6 +56,11 @@ public class PlayerPiece : MonoBehaviour
             currentIndex = next;
         }
 
+        if (anim != null)
+        {
+            anim.SetBool("Walk", false);
+            anim.SetBool("Idle", true);
+        }
         isMoving = false;
         Debug.Log(name + " landed on tile " + currentIndex + " (" + board.tiles[currentIndex].type + ")");
     }
@@ -75,5 +91,10 @@ public class PlayerPiece : MonoBehaviour
     {
         currentIndex = index;
         transform.position = TilePos(index);
+    }
+
+    public void PlayHurt()
+    {
+        if (anim != null) anim.SetTrigger("Hurt");
     }
 }

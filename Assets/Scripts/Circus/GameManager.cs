@@ -139,6 +139,7 @@ public class GameManager : MonoBehaviour
 
             case TileType.Skip:
                 ShowStatus("BLOCKED! " + p.displayName + " skips the next turn");
+                p.PlayHurt();
                 p.skipNextTurn = true;
                 yield return new WaitForSeconds(messageTime);
                 break;
@@ -153,7 +154,8 @@ public class GameManager : MonoBehaviour
 
             case TileType.Death:
                 ShowStatus("DEATH! " + p.displayName + " falls into the black hole!");
-                yield return new WaitForSeconds(messageTime);
+                p.PlayHurt();
+                yield return new WaitForSeconds(messageTime);   // let the hurt animation play first
                 p.TeleportTo(0);
                 break;
         }
