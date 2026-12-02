@@ -9,6 +9,7 @@ public class DiceRollScript : MonoBehaviour
     public string diceFaceNumb;
     public bool isLanded = false;
     public bool firstThrow = false;
+    public bool canRoll = false; // mana gajiena tas ir true, botiem false
 
     void Awake()
     {
@@ -31,7 +32,8 @@ public class DiceRollScript : MonoBehaviour
     {
         if(rb != null)
         {
-            if(Input.GetMouseButtonDown(0) && isLanded || Input.GetMouseButton(0) && !firstThrow)
+            //if(Input.GetMouseButtonDown(0) && isLanded || Input.GetMouseButton(0) && !firstThrow)
+            if (canRoll && !firstThrow && Input.GetMouseButtonDown(0))
             {
                 Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
                 RaycastHit hit;
@@ -48,6 +50,12 @@ public class DiceRollScript : MonoBehaviour
                 }
             }
         }
+    }
+
+    public void RollFromCode()
+    {
+        firstThrow = true;
+        RollDice();
     }
 
     private void RollDice()

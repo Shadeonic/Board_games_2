@@ -8,6 +8,10 @@ public class PlayerPiece : MonoBehaviour
     public float moveSpeed = 1f;      // soļi sekunde
     public float hopHeight = 0.5f;    // 
     public float heightOffset = 0.5f; // uz tile, ne ieksa vai zem
+    public bool isBot;
+    public bool skipNextTurn;
+    public Vector3 standOffset; // lai nestav viens otra
+    public string displayName;
 
     private bool isMoving;
 
@@ -64,6 +68,12 @@ public class PlayerPiece : MonoBehaviour
 
     Vector3 TilePos(int index)
     {
-        return board.tiles[index].transform.position + Vector3.up * heightOffset;
+        return board.tiles[index].transform.position + Vector3.up * heightOffset + standOffset;
+    }
+
+    public void TeleportTo(int index)
+    {
+        currentIndex = index;
+        transform.position = TilePos(index);
     }
 }

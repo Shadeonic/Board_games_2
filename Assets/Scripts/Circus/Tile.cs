@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum TileType { Safe, Nausea, Slippery, Skip, Mystery, Death }
+public enum TileType { Safe, Nausea, Slippery, Skip, Mystery, Death, Finish }
 
 public class Tile : MonoBehaviour
 {

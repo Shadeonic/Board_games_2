@@ -1,0 +1,161 @@
+﻿using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+
+public class GameManager : MonoBehaviour
+{
+    public BoardManager board;
+    public DiceRollScript dice;
+    public TMP_Text statusText;          // the text at the top of the screen
+    public CameraFollow cameraFollow;    // the main camera
+    public float botThinkTime = 1f;
+    public float messageTime = 1.2f;     // how long effect messages stay
+    public float standRadius = 0.6f;
+
+    List<PlayerPiece> players = new List<PlayerPiece>();
+    int currentTurn = 0;
+    int lastRoll;
+
+    public void StartGame(List<PlayerPiece> spawnedPlayers)
+    {
+        players = spawnedPlayers;
+
+        for (int i = 0; i < players.Count; i++)
+        {
+            float angle = i * Mathf.PI * 2f / players.Count;
+            players[i].standOffset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * standRadius;
+        }
+
+        StartCoroutine(GameLoop());
+    }
+
+    void ShowStatus(string message)
+    {
+        if (statusText != null) statusText.text = message;
+        Debug.Log(message);
+    }
+
+    IEnumerator GameLoop()
+    {
+        yield return null;
+
+        while (true)
+        {
+            PlayerPiece p = players[currentTurn];
+
+            if (cameraFollow != null)
+                cameraFollow.target = p.transform;
+
+            if (p.skipNextTurn)
+            {
+                ShowStatus(p.displayName + " is STUCK and skips this turn");
+                p.skipNextTurn = false;
+                yield return new WaitForSeconds(messageTime);
+            }
+            else
+            {
+                yield return StartCoroutine(RollFor(p, p.displayName + "'s turn"));
+                ShowStatus(p.displayName + " rolled " + lastRoll);
+                yield return StartCoroutine(p.Move(lastRoll));
+
+                if (!IsWinner(p))
+                    yield return StartCoroutine(ResolveTile(p, board.tiles[p.currentIndex].type));
+
+                if (IsWinner(p))
+                {
+                    ShowStatus(p.displayName + " WINS!");
+                    yield break;
+                }
+            }
+
+            currentTurn = (currentTurn + 1) % players.Count;
+            yield return new WaitForSeconds(0.5f);
+        }
+    }
+
+    bool IsWinner(PlayerPiece p)
+    {
+        return board.tiles[p.currentIndex].type == TileType.Finish;
+    }
+
+    // message = what to show while waiting for this roll
+    IEnumerator RollFor(PlayerPiece p, string message)
+    {
+        dice.ResetDice();
+
+        if (cameraFollow != null)
+            cameraFollow.target = dice.transform;
+
+        if (p.isBot)
+        {
+            ShowStatus(message);
+            yield return new WaitForSeconds(botThinkTime);
+            dice.RollFromCode();
+        }
+        else
+        {
+            ShowStatus(message + "\nClick the dice!");
+            dice.canRoll = true;
+        }
+
+        yield return new WaitUntil(() => dice.firstThrow);
+        dice.canRoll = false;
+        yield return new WaitForSeconds(0.5f);
+        yield return new WaitUntil(() => dice.isLanded);
+
+        if (!int.TryParse(dice.diceFaceNumb, out lastRoll))
+        {
+            Debug.LogWarning("Bad dice value: '" + dice.diceFaceNumb + "', using 1");
+            lastRoll = 1;
+        }
+
+        yield return new WaitForSeconds(0.7f);   // time to see the result
+
+        if (cameraFollow != null)
+            cameraFollow.target = p.transform;   // back to the player for walking
+    }
+
+    IEnumerator ResolveTile(PlayerPiece p, TileType type)
+    {
+        switch (type)
+        {
+            case TileType.Safe:
+                ShowStatus(p.displayName + " is safe");
+                yield return new WaitForSeconds(messageTime);
+                break;
+
+            case TileType.Nausea:
+                yield return StartCoroutine(RollFor(p, "NAUSEA! " + p.displayName + " rolls again and goes BACK"));
+                ShowStatus(p.displayName + " goes back " + lastRoll);
+                yield return StartCoroutine(p.Move(-lastRoll));
+                break;
+
+            case TileType.Slippery:
+                yield return StartCoroutine(RollFor(p, "SLIPPERY! " + p.displayName + " rolls again and slides FORWARD"));
+                ShowStatus(p.displayName + " slides " + lastRoll);
+                yield return StartCoroutine(p.Move(lastRoll));
+                break;
+
+            case TileType.Skip:
+                ShowStatus("BLOCKED! " + p.displayName + " skips the next turn");
+                p.skipNextTurn = true;
+                yield return new WaitForSeconds(messageTime);
+                break;
+
+            case TileType.Mystery:
+                ShowStatus("??? MYSTERY TILE ???");
+                yield return new WaitForSeconds(messageTime);
+                TileType[] options = { TileType.Safe, TileType.Nausea, TileType.Slippery, TileType.Skip };
+                TileType picked = options[Random.Range(0, options.Length)];
+                yield return StartCoroutine(ResolveTile(p, picked));
+                break;
+
+            case TileType.Death:
+                ShowStatus("DEATH! " + p.displayName + " falls into the black hole!");
+                yield return new WaitForSeconds(messageTime);
+                p.TeleportTo(0);
+                break;
+        }
+    }
+}

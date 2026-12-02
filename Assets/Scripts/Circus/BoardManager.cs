@@ -14,6 +14,11 @@ public class BoardManager : MonoBehaviour
     public TileVisual[] visuals;
     public Transform tilesParent;
 
+    void Awake()
+    {
+        tiles = new List<Tile>(tilesParent.GetComponentsInChildren<Tile>());
+    }
+
     void Start()
     {
         RandomizeBoard();
@@ -23,16 +28,16 @@ public class BoardManager : MonoBehaviour
     {
         // Tipi
         List<TileType> bag = new List<TileType>();
-        AddToBag(bag, TileType.Safe, 5);
+        AddToBag(bag, TileType.Safe, 6);
         AddToBag(bag, TileType.Nausea, 5);
         AddToBag(bag, TileType.Slippery, 5);
         AddToBag(bag, TileType.Skip, 5);
         AddToBag(bag, TileType.Mystery, 5);
-        AddToBag(bag, TileType.Death, 1);
+        AddToBag(bag, TileType.Death, 2);
 
-        if (bag.Count != tiles.Count - 1)
+        if (bag.Count != tiles.Count - 2)
         {
-            Debug.LogError("Bag has " + bag.Count + " but board has " + (tiles.Count - 1) + " tiles!");
+            Debug.LogError("Bag has " + bag.Count + " but board needs " + (tiles.Count - 2) + " random tiles!");
             return;
         }
 
@@ -41,10 +46,12 @@ public class BoardManager : MonoBehaviour
 
         // 3. Cents vienmēr safe
         tiles[0].SetType(TileType.Safe, GetMaterial(TileType.Safe));
-        for (int i = 1; i < tiles.Count; i++)
+        for (int i = 1; i < tiles.Count-1; i++)
         {
             tiles[i].SetType(bag[i - 1], GetMaterial(bag[i - 1]));
         }
+        int last = tiles.Count - 1;
+        tiles[last].SetType(TileType.Finish, GetMaterial(TileType.Finish));
     }
 
     void AddToBag(List<TileType> bag, TileType type, int count)

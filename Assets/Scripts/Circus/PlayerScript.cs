@@ -1,9 +1,11 @@
 using UnityEngine;
 using System.IO;
+using System.Collections.Generic;
 
 public class PlayerScript : MonoBehaviour
 {
     public GameObject[] playerPrefabs;
+    public GameManager gameManager;
     int characterIndex;
     public GameObject spawnPoint;
     int[] otherPlayers;
@@ -12,6 +14,7 @@ public class PlayerScript : MonoBehaviour
 
     void Start()
     {
+        List<PlayerPiece> spawned = new List<PlayerPiece>();
         characterIndex = PlayerPrefs.GetInt("SelectedCharacter", 0);
         GameObject mainCharacter =
             Instantiate(playerPrefabs[characterIndex], spawnPoint.transform.position,
@@ -19,6 +22,11 @@ public class PlayerScript : MonoBehaviour
 
         mainCharacter.GetComponent<NameScript>().SetPlayerName(
             PlayerPrefs.GetString("PlayerName", "PlayerName"));
+
+        PlayerPiece mainPiece = mainCharacter.GetComponent<PlayerPiece>();
+        mainPiece.isBot = false;
+        mainPiece.displayName = PlayerPrefs.GetString("PlayerName", "PlayerName");
+        spawned.Add(mainPiece);
 
         otherPlayers = new int[PlayerPrefs.GetInt("PlayerCount")];
         string[] nameArray = ReadLinesFromFile(playerNamesTxt);
@@ -32,9 +40,16 @@ public class PlayerScript : MonoBehaviour
                 spawnPoint.transform.position,
                 Quaternion.identity);
 
-            character.GetComponent<NameScript>().SetPlayerName(
-                nameArray[Random.Range(0, nameArray.Length)]);
+            string botName = nameArray.Length > 0 ? nameArray[Random.Range(0, nameArray.Length)] : "Bot " + (i + 1);
+
+            character.GetComponent<NameScript>().SetPlayerName(botName);
+
+            PlayerPiece botPiece = character.GetComponent<PlayerPiece>();
+            botPiece.isBot = true;
+            botPiece.displayName = botName;
+            spawned.Add(botPiece);
         }
+        gameManager.StartGame(spawned);
     }
 
     string[] ReadLinesFromFile(string playerNamesTxt)
