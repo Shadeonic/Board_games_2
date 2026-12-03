@@ -11,7 +11,8 @@ public class GameManager : MonoBehaviour
     public CameraFollow cameraFollow;    // the main camera
     public float botThinkTime = 1f;
     public float messageTime = 1.2f;     // how long effect messages stay
-    public float standRadius = 0.6f;
+    public float centerRadius = 2.5f;   // spread on the big start tile
+    public float tileRadius = 0.5f;     // spread on normal tiles
     public AudioSource sfx;
     public AudioClip shieldUpSound, shieldBreakSound, debuffSound;
 
@@ -26,7 +27,9 @@ public class GameManager : MonoBehaviour
         for (int i = 0; i < players.Count; i++)
         {
             float angle = i * Mathf.PI * 2f / players.Count;
-            players[i].standOffset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * standRadius;
+            players[i].standDirection = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+            players[i].centerRadius = centerRadius;
+            players[i].tileRadius = tileRadius;
         }
 
         StartCoroutine(GameLoop());
@@ -51,11 +54,10 @@ public class GameManager : MonoBehaviour
 
             if (p.skipNextTurn)
             {
-                yield return new WaitForSeconds(messageTime);
-                p.ShowIcon(p.blockIcon, false);
                 ShowStatus(p.displayName + " is STUCK and skips this turn");
                 p.skipNextTurn = false;
                 yield return new WaitForSeconds(messageTime);
+                p.ShowIcon(p.blockIcon, false);
             }
             else
             {
@@ -103,9 +105,7 @@ public class GameManager : MonoBehaviour
             dice.canRoll = true;
         }
 
-        yield return new WaitUntil(() => dice.firstThrow);
-        yield return StartCoroutine(RollFor(p, p.displayName + "'s turn"));
-        p.ClearTurnIcons();   // last turn's shield/dizzy/slip go away
+        yield return new WaitUntil(() => dice.firstThrow); 
         dice.canRoll = false;
         yield return new WaitForSeconds(0.5f);
         yield return new WaitUntil(() => dice.isLanded);
@@ -139,7 +139,7 @@ public class GameManager : MonoBehaviour
                 p.SetShield(true);
                 PlaySound(shieldUpSound);
                 yield return StartCoroutine(p.Move(-lastRoll));
-                yield return StartCoroutine(ShieldCheck(p));
+                yield return StartCoroutine(EndEffect(p, p.dizzyIcon));
                 break;
 
             case TileType.Slippery:
@@ -150,13 +150,12 @@ public class GameManager : MonoBehaviour
                 p.SetShield(true);
                 PlaySound(shieldUpSound);
                 yield return StartCoroutine(p.Move(lastRoll));
-                yield return StartCoroutine(ShieldCheck(p));
+                yield return StartCoroutine(EndEffect(p, p.slipIcon));
                 break;
 
             case TileType.Skip:
                 ShowStatus("BLOCKED! " + p.displayName + " skips the next turn");
                 p.ShowIcon(p.blockIcon, true);
-                PlaySound(debuffSound);
                 p.PlayHurt();
                 PlaySound(debuffSound);
                 p.skipNextTurn = true;
@@ -173,30 +172,34 @@ public class GameManager : MonoBehaviour
 
             case TileType.Death:
                 ShowStatus("DEATH! " + p.displayName + " falls into the black hole!");
+                p.ShowIcon(p.deathIcon, true);
                 p.PlayHurt();
+                PlaySound(debuffSound);
                 yield return new WaitForSeconds(messageTime);
                 p.TeleportTo(0);
+                p.ShowIcon(p.deathIcon, false);
                 break;
         }
     }
 
-    IEnumerator ShieldCheck(PlayerPiece p)
+    // end of a Nausea/Slippery move: block whatever we landed on, then everything breaks
+    IEnumerator EndEffect(PlayerPiece p, GameObject effectIcon)
     {
         TileType landed = board.tiles[p.currentIndex].type;
+        GameObject hitIcon = null;
 
-        if (landed == TileType.Safe || landed == TileType.Finish)
-            yield break;   // nothing to block, shield stays until next turn
-
-        GameObject effectIcon = p.GetIcon(landed);
-        ShowStatus("SHIELD! " + p.displayName + " blocks " + landed);
-
-        p.ShowIcon(effectIcon, true);   // the effect "hits"
-        PlaySound(debuffSound);
-        yield return new WaitForSeconds(0.5f);
+        if (landed != TileType.Safe && landed != TileType.Finish)
+        {
+            hitIcon = p.GetIcon(landed);
+            ShowStatus("SHIELD! " + p.displayName + " blocks " + landed);
+            p.ShowIcon(hitIcon, true);   // the new effect "hits"
+            PlaySound(debuffSound);
+            yield return new WaitForSeconds(0.5f);
+        }
 
         PlaySound(shieldBreakSound);
-        yield return StartCoroutine(p.BreakIcons(effectIcon, p.shield));   // both break
-        yield return new WaitForSeconds(0.5f);
+        yield return StartCoroutine(p.BreakIcons(p.shield, effectIcon, hitIcon));
+        yield return new WaitForSeconds(0.3f);
     }
 
     void PlaySound(AudioClip clip)

@@ -10,7 +10,9 @@ public class PlayerPiece : MonoBehaviour
     public float heightOffset = 1f; // uz tile, ne ieksa vai zem
     public bool isBot;
     public bool skipNextTurn;
-    public Vector3 standOffset; // lai nestav viens otra
+    public Vector3 standDirection;   // which side of the tile (set by GameManager)
+    public float centerRadius = 2f;  // set by GameManager
+    public float tileRadius = 0.4f;  // set by GameManager
     public string displayName;
     private Animator anim;
     public GameObject shield, blockIcon, dizzyIcon, slipIcon, deathIcon;
@@ -32,6 +34,10 @@ public class PlayerPiece : MonoBehaviour
     {
         if (board == null)
             board = FindFirstObjectByType<BoardManager>();
+
+            ClearTurnIcons();
+            ShowIcon(blockIcon, false);
+            ShowIcon(deathIcon, false);
 
         transform.position = TilePos(0);
     }
@@ -91,7 +97,8 @@ public class PlayerPiece : MonoBehaviour
 
     Vector3 TilePos(int index)
     {
-        return board.tiles[index].transform.position + Vector3.up * heightOffset + standOffset;
+        float r = (index == 0) ? centerRadius : tileRadius;
+        return board.tiles[index].transform.position + Vector3.up * heightOffset + standDirection * r;
     }
 
     public void TeleportTo(int index)
@@ -135,18 +142,16 @@ public class PlayerPiece : MonoBehaviour
         ShowIcon(shield, on);
     }
 
-    // shield and effect blink a few times, then disappear = "break"
-    public IEnumerator BreakIcons(GameObject a, GameObject b)
+    // all given icons blink a few times, then disappear = "break"
+    public IEnumerator BreakIcons(params GameObject[] icons)
     {
         for (int i = 0; i < 6; i++)
         {
             bool visible = (i % 2 == 1);
-            ShowIcon(a, visible);
-            ShowIcon(b, visible);
+            foreach (GameObject icon in icons) ShowIcon(icon, visible);
             yield return new WaitForSeconds(0.1f);
         }
-        ShowIcon(a, false);
-        ShowIcon(b, false);
+        foreach (GameObject icon in icons) ShowIcon(icon, false);
     }
 
     // called when his next turn's dice lands

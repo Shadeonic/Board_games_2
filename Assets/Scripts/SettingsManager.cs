@@ -72,6 +72,18 @@ public class SettingsManager : MonoBehaviour
 
     private void Awake()
     {
+        if (Instance != null && Instance != this && SceneChangerScript.openedFromGame)
+        {
+            Debug.Log("Settings scene SettingsManager stepped aside");
+            if (playlist != null)
+            {
+                playlist.enabled = false;
+                if (playlist.audioSource != null) playlist.audioSource.Stop();
+            }
+            Destroy(this);
+            return;
+        }
+
         Instance = this;
 
         if (musicSource == null && playlist != null) musicSource = playlist.audioSource;

@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class FaceCameraScript : MonoBehaviour
 {
+    public bool faceCamera = true;
+    public bool pulse = true;
     Vector3 baseScale;
 
     void Start()
@@ -11,9 +13,13 @@ public class FaceCameraScript : MonoBehaviour
 
     void LateUpdate()
     {
-        transform.forward = Camera.main.transform.forward;
+        if (faceCamera)
+            transform.forward = Camera.main.transform.forward;
 
-        float s = 1f + Mathf.Sin(Time.time * 4f) * 0.1f;   // pulse ±10%
-        transform.localScale = baseScale * s;
+        if (pulse)
+        {
+            float s = 1f + Mathf.Sin(Time.time * 4f) * 0.1f;
+            transform.localScale = baseScale * s;
+        }
     }
 }

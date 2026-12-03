@@ -82,14 +82,25 @@ public class SceneChangerScript : MonoBehaviour
     public void Back()
     {
         if (openedFromGame)
-        {
-            openedFromGame = false;
-            SceneManager.UnloadSceneAsync(gameObject.scene);   // close only this overlay scene
-        }
+            StartCoroutine(CloseOverlay());
         else
-        {
-            ToMainMenu();   // normal behavior when opened from the main menu
-        }
+            ToMainMenu();
+    }
+
+    IEnumerator CloseOverlay()
+    {
+        yield return fadeScript.FadeOut(0.05f);   // Settings fades to black
+
+        // find the FadeScript that belongs to the GAME scene (not this one)
+        FadeScript gameFade = null;
+        foreach (FadeScript f in FindObjectsByType<FadeScript>(FindObjectsSortMode.None))
+            if (f.gameObject.scene != gameObject.scene) gameFade = f;
+
+        if (gameFade != null)
+            gameFade.StartCoroutine(gameFade.FadeIn(0.03f));   // game fades back in
+
+        openedFromGame = false;
+        SceneManager.UnloadSceneAsync(gameObject.scene);
     }
 }
 
