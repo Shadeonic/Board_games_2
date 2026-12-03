@@ -7,18 +7,25 @@ public class GameManager : MonoBehaviour
 {
     public BoardManager board;
     public DiceRollScript dice;
-    public TMP_Text statusText;          // the text at the top of the screen
-    public CameraFollow cameraFollow;    // the main camera
+    public TMP_Text statusText; // the text at the top of the screen
+    public CameraFollow cameraFollow; // the main camera
     public float botThinkTime = 1f;
-    public float messageTime = 1.2f;     // how long effect messages stay
-    public float centerRadius = 2.5f;   // spread on the big start tile
-    public float tileRadius = 0.5f;     // spread on normal tiles
+    public float messageTime = 1.2f; // how long effect messages stay
+    public float centerRadius = 2.5f; // spread on the big start tile
+    public float tileRadius = 0.5f; // spread on normal tiles
     public AudioSource sfx;
     public AudioClip shieldUpSound, shieldBreakSound, debuffSound;
 
     List<PlayerPiece> players = new List<PlayerPiece>();
     int currentTurn = 0;
     int lastRoll;
+
+    public GameObject endPanel; // hidden at start
+    public TMP_Text endTitleText; // "YOU WIN!" / "YOU LOSE"
+    public TMP_Text endInfoText; // time, or who won
+    public AudioClip winSound, loseSound;
+
+    float startTime;
 
     public void StartGame(List<PlayerPiece> spawnedPlayers)
     {
@@ -31,6 +38,9 @@ public class GameManager : MonoBehaviour
             players[i].centerRadius = centerRadius;
             players[i].tileRadius = tileRadius;
         }
+
+        startTime = Time.time;
+        if (endPanel != null) endPanel.SetActive(false);
 
         StartCoroutine(GameLoop());
     }
@@ -69,10 +79,10 @@ public class GameManager : MonoBehaviour
                     yield return StartCoroutine(ResolveTile(p, board.tiles[p.currentIndex].type));
 
                 if (IsWinner(p))
-                {
-                    ShowStatus(p.displayName + " WINS!");
-                    yield break;
-                }
+                    {
+                        yield return StartCoroutine(EndGame(p));
+                        yield break;
+                    }
             }
 
             currentTurn = (currentTurn + 1) % players.Count;
@@ -83,6 +93,30 @@ public class GameManager : MonoBehaviour
     bool IsWinner(PlayerPiece p)
     {
         return board.tiles[p.currentIndex].type == TileType.Finish;
+    }
+
+    IEnumerator EndGame(PlayerPiece winner)
+    {
+        float gameTime = Time.time - startTime;   // pause time doesn't count
+
+        ShowStatus(winner.displayName + " reached the finish!");
+        yield return new WaitForSeconds(1f);
+
+        if (!winner.isBot)
+        {
+            endTitleText.text = "YOU WIN!";
+            endInfoText.text = "Time: " + LeaderboardData.FormatTime(gameTime);
+            PlaySound(winSound);
+            LeaderboardData.Add(winner.displayName, gameTime);
+        }
+        else
+        {
+            endTitleText.text = "YOU LOSE";
+            endInfoText.text = winner.displayName + " won the game";
+            PlaySound(loseSound);
+        }
+
+        endPanel.SetActive(true);
     }
 
     // message = what to show while waiting for this roll

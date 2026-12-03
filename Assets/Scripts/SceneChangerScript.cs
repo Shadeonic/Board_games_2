@@ -45,6 +45,10 @@ public class SceneChangerScript : MonoBehaviour
         {
             yield return fadeScript.FadeOut(0.1f);
             SceneManager.LoadScene(3, LoadSceneMode.Single);
+        } else if (string.Equals(action, "restart", StringComparison.OrdinalIgnoreCase))
+        {
+            yield return fadeScript.FadeOut(0.1f);
+            SceneManager.LoadScene(2, LoadSceneMode.Single);
         }
     }
 
@@ -101,6 +105,11 @@ public class SceneChangerScript : MonoBehaviour
 
         openedFromGame = false;
         SceneManager.UnloadSceneAsync(gameObject.scene);
+    }
+
+    public void RestartGame()
+    {
+        StartCoroutine(Delay("restart", -1, "", -1));
     }
 }
 
