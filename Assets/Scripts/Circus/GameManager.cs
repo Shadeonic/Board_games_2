@@ -12,6 +12,8 @@ public class GameManager : MonoBehaviour
     public float botThinkTime = 1f;
     public float messageTime = 1.2f;     // how long effect messages stay
     public float standRadius = 0.6f;
+    public AudioSource sfx;
+    public AudioClip shieldUpSound, shieldBreakSound, debuffSound;
 
     List<PlayerPiece> players = new List<PlayerPiece>();
     int currentTurn = 0;
@@ -49,6 +51,8 @@ public class GameManager : MonoBehaviour
 
             if (p.skipNextTurn)
             {
+                yield return new WaitForSeconds(messageTime);
+                p.ShowIcon(p.blockIcon, false);
                 ShowStatus(p.displayName + " is STUCK and skips this turn");
                 p.skipNextTurn = false;
                 yield return new WaitForSeconds(messageTime);
@@ -100,6 +104,8 @@ public class GameManager : MonoBehaviour
         }
 
         yield return new WaitUntil(() => dice.firstThrow);
+        yield return StartCoroutine(RollFor(p, p.displayName + "'s turn"));
+        p.ClearTurnIcons();   // last turn's shield/dizzy/slip go away
         dice.canRoll = false;
         yield return new WaitForSeconds(0.5f);
         yield return new WaitUntil(() => dice.isLanded);
@@ -126,20 +132,33 @@ public class GameManager : MonoBehaviour
                 break;
 
             case TileType.Nausea:
+                p.ShowIcon(p.dizzyIcon, true);
+                PlaySound(debuffSound);
                 yield return StartCoroutine(RollFor(p, "NAUSEA! " + p.displayName + " rolls again and goes BACK"));
                 ShowStatus(p.displayName + " goes back " + lastRoll);
+                p.SetShield(true);
+                PlaySound(shieldUpSound);
                 yield return StartCoroutine(p.Move(-lastRoll));
+                yield return StartCoroutine(ShieldCheck(p));
                 break;
 
             case TileType.Slippery:
+                p.ShowIcon(p.slipIcon, true);
+                PlaySound(debuffSound);
                 yield return StartCoroutine(RollFor(p, "SLIPPERY! " + p.displayName + " rolls again and slides FORWARD"));
                 ShowStatus(p.displayName + " slides " + lastRoll);
+                p.SetShield(true);
+                PlaySound(shieldUpSound);
                 yield return StartCoroutine(p.Move(lastRoll));
+                yield return StartCoroutine(ShieldCheck(p));
                 break;
 
             case TileType.Skip:
                 ShowStatus("BLOCKED! " + p.displayName + " skips the next turn");
+                p.ShowIcon(p.blockIcon, true);
+                PlaySound(debuffSound);
                 p.PlayHurt();
+                PlaySound(debuffSound);
                 p.skipNextTurn = true;
                 yield return new WaitForSeconds(messageTime);
                 break;
@@ -155,9 +174,33 @@ public class GameManager : MonoBehaviour
             case TileType.Death:
                 ShowStatus("DEATH! " + p.displayName + " falls into the black hole!");
                 p.PlayHurt();
-                yield return new WaitForSeconds(messageTime);   // let the hurt animation play first
+                yield return new WaitForSeconds(messageTime);
                 p.TeleportTo(0);
                 break;
         }
+    }
+
+    IEnumerator ShieldCheck(PlayerPiece p)
+    {
+        TileType landed = board.tiles[p.currentIndex].type;
+
+        if (landed == TileType.Safe || landed == TileType.Finish)
+            yield break;   // nothing to block, shield stays until next turn
+
+        GameObject effectIcon = p.GetIcon(landed);
+        ShowStatus("SHIELD! " + p.displayName + " blocks " + landed);
+
+        p.ShowIcon(effectIcon, true);   // the effect "hits"
+        PlaySound(debuffSound);
+        yield return new WaitForSeconds(0.5f);
+
+        PlaySound(shieldBreakSound);
+        yield return StartCoroutine(p.BreakIcons(effectIcon, p.shield));   // both break
+        yield return new WaitForSeconds(0.5f);
+    }
+
+    void PlaySound(AudioClip clip)
+    {
+        if (sfx != null && clip != null) sfx.PlayOneShot(clip);
     }
 }

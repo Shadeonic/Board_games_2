@@ -13,12 +13,19 @@ public class PlayerPiece : MonoBehaviour
     public Vector3 standOffset; // lai nestav viens otra
     public string displayName;
     private Animator anim;
+    public GameObject shield, blockIcon, dizzyIcon, slipIcon, deathIcon;
 
     private bool isMoving;
 
     void Awake()
     {
         anim = GetComponentInChildren<Animator>();
+
+        if (shield == null) shield = FindChildByName("shield");
+        if (blockIcon == null) blockIcon = FindChildByName("block");
+        if (dizzyIcon == null) dizzyIcon = FindChildByName("dizzy");
+        if (slipIcon == null) slipIcon = FindChildByName("slip");
+        if (deathIcon == null) deathIcon = FindChildByName("skull");
     }
 
     void Start()
@@ -96,5 +103,57 @@ public class PlayerPiece : MonoBehaviour
     public void PlayHurt()
     {
         if (anim != null) anim.SetTrigger("Hurt");
+    }
+
+    GameObject FindChildByName(string childName)
+    {
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            if (t.name.ToLower() == childName) return t.gameObject;
+        return null;
+    }
+
+    // which icon belongs to which tile
+    public GameObject GetIcon(TileType type)
+    {
+        switch (type)
+        {
+            case TileType.Skip: return blockIcon;
+            case TileType.Nausea: return dizzyIcon;
+            case TileType.Slippery: return slipIcon;
+            case TileType.Death: return deathIcon;
+            default: return null;
+        }
+    }
+
+    public void ShowIcon(GameObject icon, bool on)
+    {
+        if (icon != null) icon.SetActive(on);
+    }
+
+    public void SetShield(bool on)
+    {
+        ShowIcon(shield, on);
+    }
+
+    // shield and effect blink a few times, then disappear = "break"
+    public IEnumerator BreakIcons(GameObject a, GameObject b)
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            bool visible = (i % 2 == 1);
+            ShowIcon(a, visible);
+            ShowIcon(b, visible);
+            yield return new WaitForSeconds(0.1f);
+        }
+        ShowIcon(a, false);
+        ShowIcon(b, false);
+    }
+
+    // called when his next turn's dice lands
+    public void ClearTurnIcons()
+    {
+        SetShield(false);
+        ShowIcon(dizzyIcon, false);
+        ShowIcon(slipIcon, false);
     }
 }
