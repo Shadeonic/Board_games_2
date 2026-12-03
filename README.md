@@ -81,4 +81,5 @@ Kad kāds sasniedz finišu, beigu ekrānā redzams:
 
 **Iestatījumi un sasniegumi virs spēles:** no pauzes izvēlnes šīs ainas tiek ielādētas **virs** spēles (additive ielāde), tāpēc spēles stāvoklis saglabājas. Atpakaļ bulta ar pāreju aizver tikai virsējo ainu. Atverot no galvenās izvēlnes, tās darbojas kā parastas ainas.
 
-![Iestatījumi](docs/images/settings.png)
+![Iestatījumi](https://github.com/user-attachments/assets/56530a7d-2a78-4a00-84f7-f0105b41014f)
+
