@@ -100,25 +100,29 @@ public class GameManager : MonoBehaviour
 
     IEnumerator EndGame(PlayerPiece winner)
     {
-        float gameTime = Time.time - startTime;   // pause time doesn't count
+        float gameTime = Time.time - startTime;
 
         ShowStatus(winner.displayName + " reached the finish!");
         yield return new WaitForSeconds(1f);
 
-        if (!winner.isBot)
+        // find YOU among the players (the winner might be a bot)
+        PlayerPiece human = players.Find(pl => !pl.isBot);
+        bool won = !winner.isBot;
+
+        if (human != null)
         {
-            endTitleText.text = "YOU WIN!";
-            endInfoText.text = "Time: " + LeaderboardData.FormatTime(gameTime);
-            PlaySound(winSound);
-            LeaderboardData.Add(winner.displayName, gameTime);
-        }
-        else
-        {
-            endTitleText.text = "YOU LOSE";
-            endInfoText.text = winner.displayName + " won the game";
-            PlaySound(loseSound);
+            int points = LeaderboardData.CalculatePoints(gameTime, human.badTiles, won);
+            LeaderboardData.Add(human.displayName, gameTime, human.badTiles, won);
+
+            endTitleText.text = won ? "YOU WIN!" : "YOU LOSE";
+            endInfoText.text =
+                (won ? "" : winner.displayName + " won the game\n") +
+                "Time: " + LeaderboardData.FormatTime(gameTime) +
+                "\nBad tiles: " + human.badTiles +
+                "\nPoints: " + points;
         }
 
+        PlaySound(won ? winSound : loseSound);
         endPanel.SetActive(true);
     }
 
@@ -170,6 +174,7 @@ public class GameManager : MonoBehaviour
                 break;
 
             case TileType.Nausea:
+                p.badTiles++;
                 p.ShowIcon(p.dizzyIcon, true);
                 PlaySound(debuffSound);
                 yield return StartCoroutine(RollFor(p, "NAUSEA! " + p.displayName + " rolls again and goes BACK"));
@@ -192,6 +197,7 @@ public class GameManager : MonoBehaviour
                 break;
 
             case TileType.Skip:
+                p.badTiles++;
                 ShowStatus("BLOCKED! " + p.displayName + " skips the next turn");
                 p.ShowIcon(p.blockIcon, true);
                 p.PlayHurt();
@@ -209,6 +215,7 @@ public class GameManager : MonoBehaviour
                 break;
 
             case TileType.Death:
+                p.badTiles++;
                 ShowStatus("DEATH! " + p.displayName + " falls into the black hole!");
                 p.ShowIcon(p.deathIcon, true);
                 p.PlayHurt();

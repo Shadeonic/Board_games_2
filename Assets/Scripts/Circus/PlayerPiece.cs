@@ -18,6 +18,7 @@ public class PlayerPiece : MonoBehaviour
     public GameObject shield, blockIcon, dizzyIcon, slipIcon, deathIcon;
     private GameManager gm;
     private bool isMoving;
+    public int badTiles;
 
     void Awake()
     {

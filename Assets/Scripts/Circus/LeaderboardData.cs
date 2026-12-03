@@ -9,6 +9,9 @@ public class LeaderboardEntry
     public string name;
     public float time;    // seconds
     public string date;
+    public int points;
+    public int badTiles;
+    public bool won;
 }
 
 [Serializable]
@@ -37,26 +40,37 @@ public static class LeaderboardData
         }
     }
 
-    public static void Add(string playerName, float time)
+    public static void Add(string playerName, float time, int badTiles, bool won)
     {
         List<LeaderboardEntry> list = Load();
         list.Add(new LeaderboardEntry
         {
             name = playerName,
             time = time,
+            badTiles = badTiles,
+            won = won,
+            points = CalculatePoints(time, badTiles, won),
             date = DateTime.Now.ToString("yyyy-MM-dd")
         });
 
-        list.Sort((a, b) => a.time.CompareTo(b.time));   // fastest first
+        list.Sort((a, b) => b.points.CompareTo(a.points));   // most points first
 
         LeaderboardFile f = new LeaderboardFile { entries = list };
         File.WriteAllText(FilePath, JsonUtility.ToJson(f, true));
-        Debug.Log("Leaderboard saved to " + FilePath);
     }
 
     public static string FormatTime(float seconds)   // 125 → "02:05"
     {
         int total = Mathf.FloorToInt(seconds);
         return (total / 60).ToString("00") + ":" + (total % 60).ToString("00");
+    }
+
+    public static int CalculatePoints(float seconds, int badTiles, bool won)
+    {
+        int points = 1000;
+        if (won) points += 500;
+        points -= Mathf.FloorToInt(seconds);   // −1 per second
+        points -= badTiles * 50;               // −50 per bad tile
+        return Mathf.Max(0, points);
     }
 }

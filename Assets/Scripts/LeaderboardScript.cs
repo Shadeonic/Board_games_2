@@ -42,7 +42,7 @@ public class LeaderboardScript : MonoBehaviour
                 continue;   // doesn't match the search, skip
 
             LeaderboardRow row = Instantiate(rowPrefab, content);
-            row.Set(i + 1, entries[i].name, entries[i].time);
+            row.Set(i + 1, entries[i]);
             shown++;
         }
 
