@@ -10,6 +10,13 @@ public class DiceRollScript : MonoBehaviour
     public bool isLanded = false;
     public bool firstThrow = false;
     public bool canRoll = false; // mana gajiena tas ir true, botiem false
+    public AudioSource sfx;              // drag the game's Effects source in
+    public AudioClip throwSound;
+    public AudioClip[] hitSounds;        // a few different "clack" sounds
+    public float minHitSpeed = 1f;       // softer hits than this make no sound
+    public AudioSource rollSource;   // the Audio Source on the dice itself
+
+    float lastHitTime;
 
     void Awake()
     {
@@ -51,6 +58,8 @@ public class DiceRollScript : MonoBehaviour
                 }
             }
         }
+        if (isLanded && rollSource != null && rollSource.isPlaying)
+        rollSource.Stop();   // dice landed → stop shaking
     }
 
     public void RollFromCode()
@@ -61,6 +70,12 @@ public class DiceRollScript : MonoBehaviour
 
     private void RollDice()
     {
+        if (rollSource != null && throwSound != null)
+        {
+            rollSource.clip = throwSound;
+            rollSource.volume = SettingsManager.Instance != null ? SettingsManager.Instance.EffectsVolume : 1f;
+            rollSource.Play();
+        }
         rb.isKinematic = false;
         forceX = Random.Range(0, maxRandForce);
         forceY = Random.Range(0, maxRandForce);
@@ -75,5 +90,20 @@ public class DiceRollScript : MonoBehaviour
         firstThrow = false;
         isLanded= false;
         transform.position = pos;
+        if (rollSource != null) rollSource.Stop();
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        if (!firstThrow || sfx == null || hitSounds.Length == 0) return;   // not during reset
+        if (Time.time - lastHitTime < 0.05f) return;                       // avoid machine-gun spam
+
+        float strength = collision.relativeVelocity.magnitude;   // how hard it hit
+        if (strength < minHitSpeed) return;
+
+        AudioClip clip = hitSounds[Random.Range(0, hitSounds.Length)];
+        float volume = Mathf.Clamp01(strength / 10f);            // harder hit = louder
+        sfx.PlayOneShot(clip, volume);
+        lastHitTime = Time.time;
     }
 }

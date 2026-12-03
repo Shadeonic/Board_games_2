@@ -16,7 +16,7 @@ public class PlayerPiece : MonoBehaviour
     public string displayName;
     private Animator anim;
     public GameObject shield, blockIcon, dizzyIcon, slipIcon, deathIcon;
-
+    private GameManager gm;
     private bool isMoving;
 
     void Awake()
@@ -32,6 +32,7 @@ public class PlayerPiece : MonoBehaviour
 
     void Start()
     {
+        gm = FindFirstObjectByType<GameManager>();
         if (board == null)
             board = FindFirstObjectByType<BoardManager>();
 
@@ -93,6 +94,7 @@ public class PlayerPiece : MonoBehaviour
             transform.position = pos;
             yield return null;   // wait one frame
         }
+        if (gm != null) gm.PlayStep();
     }
 
     Vector3 TilePos(int index)

@@ -25,6 +25,9 @@ public class GameManager : MonoBehaviour
     public TMP_Text endInfoText; // time, or who won
     public AudioClip winSound, loseSound;
 
+    public AudioClip diceResultSound;
+    public AudioClip[] stepSounds;
+
     float startTime;
 
     public void StartGame(List<PlayerPiece> spawnedPlayers)
@@ -149,6 +152,7 @@ public class GameManager : MonoBehaviour
             Debug.LogWarning("Bad dice value: '" + dice.diceFaceNumb + "', using 1");
             lastRoll = 1;
         }
+        PlaySound(diceResultSound);
 
         yield return new WaitForSeconds(0.7f);   // time to see the result
 
@@ -239,5 +243,11 @@ public class GameManager : MonoBehaviour
     void PlaySound(AudioClip clip)
     {
         if (sfx != null && clip != null) sfx.PlayOneShot(clip);
+    }
+
+    public void PlayStep()
+    {
+        if (stepSounds.Length > 0)
+            PlaySound(stepSounds[Random.Range(0, stepSounds.Length)]);
     }
 }
