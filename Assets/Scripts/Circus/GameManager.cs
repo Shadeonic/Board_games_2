@@ -129,27 +129,44 @@ public class GameManager : MonoBehaviour
     // message = what to show while waiting for this roll
     IEnumerator RollFor(PlayerPiece p, string message)
     {
-        dice.ResetDice();
+        float maxRollTime = 6f;   // longer than this = dice is stuck
 
-        if (cameraFollow != null)
-            cameraFollow.target = dice.transform;
-
-        if (p.isBot)
+        while (true)
         {
-            ShowStatus(message);
-            yield return new WaitForSeconds(botThinkTime);
-            dice.RollFromCode();
-        }
-        else
-        {
-            ShowStatus(message + "\nClick the dice!");
-            dice.canRoll = true;
-        }
+            dice.ResetDice();
 
-        yield return new WaitUntil(() => dice.firstThrow); 
-        dice.canRoll = false;
-        yield return new WaitForSeconds(0.5f);
-        yield return new WaitUntil(() => dice.isLanded);
+            if (cameraFollow != null)
+                cameraFollow.target = dice.transform;
+
+            if (p.isBot)
+            {
+                ShowStatus(message);
+                yield return new WaitForSeconds(botThinkTime);
+                dice.RollFromCode();
+            }
+            else
+            {
+                ShowStatus(message + "\nClick the dice!");
+                dice.canRoll = true;
+            }
+
+            yield return new WaitUntil(() => dice.firstThrow);
+            dice.canRoll = false;
+            yield return new WaitForSeconds(0.5f);
+
+            // wait for landing, but stop if reset was pressed or it takes too long
+            float t = 0f;
+            while (!dice.isLanded && dice.firstThrow && t < maxRollTime)
+            {
+                t += Time.deltaTime;
+                yield return null;
+            }
+
+            if (dice.isLanded) break;   // landed normally → go on
+
+            ShowStatus("The dice got stuck, roll again!");
+            yield return new WaitForSeconds(1f);
+        }
 
         if (!int.TryParse(dice.diceFaceNumb, out lastRoll))
         {

@@ -86,10 +86,17 @@ public class DiceRollScript : MonoBehaviour
 
     public void ResetDice()
     {
+        if (!rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;    // stop moving
+            rb.angularVelocity = Vector3.zero;   // stop spinning
+        }
         rb.isKinematic = true;
+
         firstThrow = false;
-        isLanded= false;
+        isLanded = false;
         transform.position = pos;
+
         if (rollSource != null) rollSource.Stop();
     }
 

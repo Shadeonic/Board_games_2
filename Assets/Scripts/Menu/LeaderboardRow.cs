@@ -7,9 +7,9 @@ public class LeaderboardRow : MonoBehaviour
 
     public void Set(int rank, LeaderboardEntry e)
     {
-        rankText.text = rank.ToString();
-        nameText.text = e.name;
-        pointsText.text = e.points.ToString();
-        timeText.text = LeaderboardData.FormatTime(e.time);
+        if (rankText != null) rankText.text = rank.ToString();
+        if (nameText != null) nameText.text = e.name;
+        if (pointsText != null) pointsText.text = e.points.ToString();
+        if (timeText != null) timeText.text = LeaderboardData.FormatTime(e.time);
     }
 }

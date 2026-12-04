@@ -19,6 +19,8 @@ public class PlayerPiece : MonoBehaviour
     private GameManager gm;
     private bool isMoving;
     public int badTiles;
+    public bool spriteFacesRight = true;
+    private SpriteRenderer bodySprite;
 
     void Awake()
     {
@@ -29,6 +31,7 @@ public class PlayerPiece : MonoBehaviour
         if (dizzyIcon == null) dizzyIcon = FindChildByName("dizzy");
         if (slipIcon == null) slipIcon = FindChildByName("slip");
         if (deathIcon == null) deathIcon = FindChildByName("skull");
+        bodySprite = GetComponent<SpriteRenderer>(); // the character's own sprite, not the icons
     }
 
     void Start()
@@ -85,6 +88,16 @@ public class PlayerPiece : MonoBehaviour
     {
         Vector3 start = transform.position;
         Vector3 end = TilePos(index);
+
+        // face the walking direction (flip the sprite left/right on screen)
+        Vector3 dir = end - start;
+        if (bodySprite != null && Camera.main != null)
+        {
+            float screenX = Camera.main.transform.InverseTransformDirection(dir).x;
+            if (Mathf.Abs(screenX) > 0.01f)
+                bodySprite.flipX = spriteFacesRight ? screenX < 0 : screenX > 0;
+        }
+
         float t = 0f;
 
         while (t < 1f)
