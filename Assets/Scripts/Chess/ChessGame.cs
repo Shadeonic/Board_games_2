@@ -1,4 +1,6 @@
-﻿using UnityEngine;
+﻿using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
 
 public class ChessGame : MonoBehaviour
 {
@@ -21,8 +23,22 @@ public class ChessGame : MonoBehaviour
     public float kingScale = 1f;
     public float kingHeight = 0f;
 
+    [Header("Selecting and moving")]
+    public GameObject highlightPrefab;   // flat white square, like the tile
+    public Color selectedColor = new Color(1f, 0.9f, 0.2f, 0.6f);
+    public Color moveColor = new Color(0.3f, 0.9f, 0.3f, 0.5f);
+    public Color captureColor = new Color(0.95f, 0.25f, 0.25f, 0.6f);
+    public float moveTime = 0.35f;        // seconds per move
+    public float knightJumpHeight = 0.8f;
+
     ChessBoard board = new ChessBoard();
     GameObject[,] pieceObjects = new GameObject[8, 8];   // which GameObject stands on which square
+
+    bool hasSelection;
+    Vector2Int selectedSquare;
+    List<Move> selectedMoves = new List<Move>();
+    List<GameObject> highlights = new List<GameObject>();
+    bool isAnimating;
 
     void Start()
     {
@@ -30,6 +46,17 @@ public class ChessGame : MonoBehaviour
         board.SetupStart();
         SpawnPieces();
         Debug.Log(board.Print());
+    }
+
+    void Update()
+    {
+        if (Time.timeScale == 0f || isAnimating) return;   // paused or a piece is moving
+        if (!Input.GetMouseButtonDown(0)) return;
+
+        if (TryGetClickedSquare(out Vector2Int square))
+            HandleClick(square);
+        else
+            ClearSelection();   // clicked outside the board
     }
 
     // ---------- Board ----------
@@ -54,6 +81,13 @@ public class ChessGame : MonoBehaviour
         return transform.position + new Vector3(x * tileSize, 0f, y * tileSize);
     }
 
+    // Where a piece stands on a square (kings and pieces can have different heights)
+    Vector3 PiecePosition(Piece p, int x, int y)
+    {
+        float height = p.type == PieceType.King ? kingHeight : pieceHeight;
+        return SquareToWorld(x, y) + Vector3.up * height;
+    }
+
     // ---------- Pieces ----------
 
     void SpawnPieces()
@@ -70,7 +104,7 @@ public class ChessGame : MonoBehaviour
         }
     }
 
-    // Creates the GameObject for one piece (also used later for promotion)
+    // Creates the GameObject for one piece (also used for promotion)
     GameObject SpawnPiece(Piece p, int x, int y)
     {
         GameObject obj = (p.type == PieceType.King) ? SpawnKing(p, x, y) : SpawnNormalPiece(p, x, y);
@@ -81,8 +115,7 @@ public class ChessGame : MonoBehaviour
     GameObject SpawnNormalPiece(Piece p, int x, int y)
     {
         GameObject prefab = GetPrefab(p);
-        Vector3 pos = SquareToWorld(x, y) + Vector3.up * pieceHeight;
-        GameObject obj = Instantiate(prefab, pos, prefab.transform.rotation, transform);
+        GameObject obj = Instantiate(prefab, PiecePosition(p, x, y), prefab.transform.rotation, transform);
         obj.transform.localScale = prefab.transform.localScale * pieceScale;
 
         // knights look at each other instead of to the side
@@ -114,8 +147,7 @@ public class ChessGame : MonoBehaviour
         }
 
         GameObject prefab = characterPrefabs[index];
-        Vector3 pos = SquareToWorld(x, y) + Vector3.up * kingHeight;
-        GameObject obj = Instantiate(prefab, pos, prefab.transform.rotation, transform);
+        GameObject obj = Instantiate(prefab, PiecePosition(p, x, y), prefab.transform.rotation, transform);
         obj.transform.localScale = prefab.transform.localScale * kingScale;
 
         // the Circus movement script must not run in chess
@@ -123,13 +155,17 @@ public class ChessGame : MonoBehaviour
         if (circusScript != null) circusScript.enabled = false;
 
         // name label above the head
-        NameScript nameScript = obj.GetComponent<NameScript>();
-        if (nameScript != null)
-        {
-            nameScript.SetPlayerName(p.color == PieceColor.White
-                ? PlayerPrefs.GetString("PlayerName", "Player")
-                : "Bot");
-        }
+        // NameScript nameScript = obj.GetComponent<NameScript>();
+        // if (nameScript != null)
+        // {
+        //     nameScript.SetPlayerName(p.color == PieceColor.White
+        //         ? PlayerPrefs.GetString("PlayerName", "Player")
+        //         : "Bot");
+        // }
+
+        // hide the name label above the head
+        foreach (TMPro.TMP_Text label in obj.GetComponentsInChildren<TMPro.TMP_Text>(true))
+            label.gameObject.SetActive(false);
 
         return obj;
     }
@@ -138,5 +174,120 @@ public class ChessGame : MonoBehaviour
     {
         int index = (int)p.type - 1;   // Pawn = 1 in the enum → index 0 in the array
         return p.color == PieceColor.White ? whitePrefabs[index] : blackPrefabs[index];
+    }
+
+    // ---------- Clicking ----------
+
+    // Which square is under the mouse? Uses an invisible flat plane at board height (no colliders needed)
+    bool TryGetClickedSquare(out Vector2Int square)
+    {
+        square = default;
+
+        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+        Plane boardPlane = new Plane(Vector3.up, transform.position);
+        if (!boardPlane.Raycast(ray, out float distance)) return false;
+
+        Vector3 local = ray.GetPoint(distance) - transform.position;
+        square = new Vector2Int(Mathf.RoundToInt(local.x / tileSize), Mathf.RoundToInt(local.z / tileSize));
+        return ChessBoard.InBounds(square.x, square.y);
+    }
+
+    void HandleClick(Vector2Int square)
+    {
+        // 1) a piece is selected and the clicked square is one of its moves → move
+        if (hasSelection)
+        {
+            foreach (Move m in selectedMoves)
+            {
+                if (m.to == square)
+                {
+                    ClearSelection();
+                    StartCoroutine(PlayMove(m));
+                    return;
+                }
+            }
+        }
+
+        // 2) clicked one of your own pieces → select it
+        Piece clicked = board.squares[square.x, square.y];
+        if (!clicked.IsEmpty && clicked.color == board.turn)
+            Select(square);
+        else
+            ClearSelection();   // 3) anything else → deselect
+    }
+
+    void Select(Vector2Int square)
+    {
+        ClearSelection();
+
+        hasSelection = true;
+        selectedSquare = square;
+        selectedMoves = board.GetMovesForPiece(square.x, square.y);
+
+        AddHighlight(square, selectedColor);
+        foreach (Move m in selectedMoves)
+            AddHighlight(m.to, m.captured.IsEmpty ? moveColor : captureColor);
+    }
+
+    void AddHighlight(Vector2Int square, Color color)
+    {
+        Vector3 pos = SquareToWorld(square.x, square.y) + Vector3.up * 0.01f;   // just above the tile
+        GameObject h = Instantiate(highlightPrefab, pos, highlightPrefab.transform.rotation, transform);
+        h.GetComponent<SpriteRenderer>().color = color;
+        highlights.Add(h);
+    }
+
+    void ClearSelection()
+    {
+        hasSelection = false;
+        selectedMoves = new List<Move>();
+
+        foreach (GameObject h in highlights) Destroy(h);
+        highlights.Clear();
+    }
+
+    // ---------- Moving ----------
+
+    IEnumerator PlayMove(Move m)
+    {
+        isAnimating = true;
+
+        GameObject moving = pieceObjects[m.from.x, m.from.y];
+        GameObject captured = pieceObjects[m.to.x, m.to.y];
+        Piece piece = board.squares[m.from.x, m.from.y];
+
+        // 1) data first
+        board.MakeMove(m);
+
+        // 2) keep the visual twin in sync
+        pieceObjects[m.from.x, m.from.y] = null;
+        pieceObjects[m.to.x, m.to.y] = moving;
+
+        // 3) animate: slide, the knight jumps in an arc
+        Vector3 start = moving.transform.position;
+        Vector3 end = PiecePosition(piece, m.to.x, m.to.y);
+        float arc = piece.type == PieceType.Knight ? knightJumpHeight : 0f;
+        float t = 0f;
+
+        while (t < 1f)
+        {
+            t = Mathf.Min(t + Time.deltaTime / moveTime, 1f);
+            Vector3 pos = Vector3.Lerp(start, end, t);
+            pos.y += Mathf.Sin(t * Mathf.PI) * arc;
+            moving.transform.position = pos;
+            yield return null;
+        }
+
+        if (captured != null) Destroy(captured);
+
+        // 4) promotion: the pawn's object is replaced by the new piece
+        if (m.promotion != PieceType.None)
+        {
+            Destroy(moving);
+            pieceObjects[m.to.x, m.to.y] = SpawnPiece(board.squares[m.to.x, m.to.y], m.to.x, m.to.y);
+        }
+
+        Debug.Log("Turn: " + board.turn);
+        isAnimating = false;
     }
 }

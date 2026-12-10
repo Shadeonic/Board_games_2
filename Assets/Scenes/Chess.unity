@@ -623,9 +623,22 @@ MonoBehaviour:
   pieceHeight: 0.1
   whiteKnightTurn: -90
   blackKnightTurn: 90
-  characterPrefabs: []
-  kingScale: 1
-  kingHeight: 0
+  characterPrefabs:
+  - {fileID: 4996843249703022582, guid: f4347c9920265424e9cb615b694b2a95, type: 3}
+  - {fileID: 1755467508398997841, guid: 2ef2d4abd6c2220439369f1da3739b46, type: 3}
+  - {fileID: 9043010068595204777, guid: a761f4937e4508b40a6fbb23c04120a0, type: 3}
+  - {fileID: 8257935303023968958, guid: 0bb4e6fbcaeb7a94c823b32633f2671f, type: 3}
+  - {fileID: 7626010416012801685, guid: f2c967dc676d36840be920b82a1c0648, type: 3}
+  - {fileID: 1060955773910337442, guid: 00885189222e9604d9b43b26a529a13f, type: 3}
+  - {fileID: 1016127327368511641, guid: dc6a7e31db0d02d4cb8ff6442cd46a73, type: 3}
+  kingScale: 0.7
+  kingHeight: 0.5
+  highlightPrefab: {fileID: 7799614573704582610, guid: 98e9873e92029054d8c01be773e7ff1b, type: 3}
+  selectedColor: {r: 1, g: 0.9, b: 0.2, a: 0.6}
+  moveColor: {r: 0.3, g: 0.9, b: 0.3, a: 0.5}
+  captureColor: {r: 0.95, g: 0.25, b: 0.25, a: 0.6}
+  moveTime: 0.35
+  knightJumpHeight: 0.8
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
