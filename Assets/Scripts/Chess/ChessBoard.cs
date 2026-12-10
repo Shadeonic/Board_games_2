@@ -1,12 +1,19 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
+
+public enum GameState { Playing, Check, Checkmate, Stalemate }
 
 // The chess rules as plain data. Not a MonoBehaviour: it isn't put on any object.
 public class ChessBoard
 {
-    public Piece[,] squares = new Piece[8, 8];   // [x, y]: x = column a�h, y = row 1�8
+    public Piece[,] squares = new Piece[8, 8];   // [x, y]: x = column a–h, y = row 1–8
     public PieceColor turn = PieceColor.White;
+
+    // En passant: after a pawn moves 2 squares, the square it jumped over can be captured onto,
+    // but only on the very next move
+    public bool hasEnPassant;
+    public Vector2Int enPassantSquare;
 
     // Directions and jumps for each kind of piece
     static readonly Vector2Int[] RookDirs =
@@ -49,12 +56,142 @@ public class ChessBoard
         }
 
         turn = PieceColor.White;
+        hasEnPassant = false;
     }
 
     public static bool InBounds(int x, int y) => x >= 0 && x < 8 && y >= 0 && y < 8;
 
+    public static PieceColor Opponent(PieceColor c) =>
+        c == PieceColor.White ? PieceColor.Black : PieceColor.White;
+
+    // A full independent copy, used to "try" a move without touching the real board
+    public ChessBoard Clone()
+    {
+        ChessBoard copy = new ChessBoard();
+        copy.squares = (Piece[,])squares.Clone();   // Piece is a struct → real copies, not links
+        copy.turn = turn;
+        copy.hasEnPassant = hasEnPassant;
+        copy.enPassantSquare = enPassantSquare;
+        return copy;
+    }
+
+    // ---------- Legal moves ----------
+    // A move is legal if, after making it, your own king is NOT attacked.
+    // This covers everything: getting out of check, pinned pieces, the king not walking into check.
+
+    public List<Move> GetLegalMovesForPiece(int x, int y)
+    {
+        List<Move> legal = new List<Move>();
+        Piece p = squares[x, y];
+        if (p.IsEmpty) return legal;
+
+        foreach (Move m in GetMovesForPiece(x, y))
+        {
+            ChessBoard test = Clone();
+            test.MakeMove(m);
+            if (!test.IsInCheck(p.color))
+                legal.Add(m);
+        }
+
+        return legal;
+    }
+
+    public List<Move> GetAllLegalMoves(PieceColor color)
+    {
+        List<Move> all = new List<Move>();
+
+        for (int x = 0; x < 8; x++)
+            for (int y = 0; y < 8; y++)
+                if (!squares[x, y].IsEmpty && squares[x, y].color == color)
+                    all.AddRange(GetLegalMovesForPiece(x, y));
+
+        return all;
+    }
+
+    // State of the player whose turn it is
+    public GameState GetState()
+    {
+        bool inCheck = IsInCheck(turn);
+        bool hasMoves = GetAllLegalMoves(turn).Count > 0;
+
+        if (!hasMoves)
+            return inCheck ? GameState.Checkmate : GameState.Stalemate;
+
+        return inCheck ? GameState.Check : GameState.Playing;
+    }
+
+    // ---------- Check ----------
+
+    public Vector2Int FindKing(PieceColor color)
+    {
+        for (int x = 0; x < 8; x++)
+            for (int y = 0; y < 8; y++)
+                if (squares[x, y].type == PieceType.King && squares[x, y].color == color)
+                    return new Vector2Int(x, y);
+
+        return new Vector2Int(-1, -1);   // no king (shouldn't happen)
+    }
+
+    public bool IsInCheck(PieceColor color)
+    {
+        Vector2Int king = FindKing(color);
+        if (king.x < 0) return false;
+        return IsSquareAttacked(king, Opponent(color));
+    }
+
+    // Is this square attacked by any piece of color "by"?
+    // Trick: look OUTWARD from the square, as if it were each kind of piece,
+    // and see whether an enemy piece of that kind is found there.
+    public bool IsSquareAttacked(Vector2Int square, PieceColor by)
+    {
+        foreach (Vector2Int j in KnightJumps)
+            if (IsPiece(square + j, PieceType.Knight, by)) return true;
+
+        foreach (Vector2Int s in KingSteps)
+            if (IsPiece(square + s, PieceType.King, by)) return true;
+
+        // a pawn attacks diagonally FORWARD, so look diagonally BACK from the square
+        int pawnDir = by == PieceColor.White ? 1 : -1;
+        if (IsPiece(square + new Vector2Int(-1, -pawnDir), PieceType.Pawn, by)) return true;
+        if (IsPiece(square + new Vector2Int(1, -pawnDir), PieceType.Pawn, by)) return true;
+
+        if (RayHits(square, RookDirs, by, PieceType.Rook)) return true;       // rook or queen
+        if (RayHits(square, BishopDirs, by, PieceType.Bishop)) return true;   // bishop or queen
+
+        return false;
+    }
+
+    bool IsPiece(Vector2Int s, PieceType type, PieceColor color)
+    {
+        if (!InBounds(s.x, s.y)) return false;
+        Piece p = squares[s.x, s.y];
+        return !p.IsEmpty && p.type == type && p.color == color;
+    }
+
+    // Walk in each direction until the first piece: is it an enemy slider (or queen)?
+    bool RayHits(Vector2Int square, Vector2Int[] dirs, PieceColor by, PieceType slider)
+    {
+        foreach (Vector2Int d in dirs)
+        {
+            Vector2Int s = square + d;
+
+            while (InBounds(s.x, s.y))
+            {
+                Piece p = squares[s.x, s.y];
+                if (!p.IsEmpty)
+                {
+                    if (p.color == by && (p.type == slider || p.type == PieceType.Queen))
+                        return true;
+                    break;   // any other piece blocks the line
+                }
+                s += d;
+            }
+        }
+        return false;
+    }
+
     // ---------- Move generation ----------
-    // For now: how each piece MOVES. Check rules (not leaving your king attacked) come next.
+    // How each piece MOVES, without checking for check (that's GetLegalMovesForPiece's job)
 
     public List<Move> GetMovesForPiece(int x, int y)
     {
@@ -148,15 +285,25 @@ public class ChessBoard
                 moves.Add(NewMove(from, two));
         }
 
-        // diagonal (only to capture)
+        // diagonal: normal capture, or en passant
         for (int dx = -1; dx <= 1; dx += 2)
         {
             Vector2Int diag = from + new Vector2Int(dx, dir);
             if (!InBounds(diag.x, diag.y)) continue;
 
             Piece target = squares[diag.x, diag.y];
+
             if (!target.IsEmpty && target.color != color)
+            {
                 AddPawnMove(moves, from, diag, lastRow);
+            }
+            else if (target.IsEmpty && color == turn && hasEnPassant && diag == enPassantSquare)
+            {
+                Move ep = NewMove(from, diag);
+                ep.isEnPassant = true;
+                ep.captured = squares[diag.x, from.y];   // the enemy pawn NEXT to us, not on the target
+                moves.Add(ep);
+            }
         }
     }
 
@@ -184,13 +331,26 @@ public class ChessBoard
     public void MakeMove(Move m)
     {
         Piece moving = squares[m.from.x, m.from.y];   // a COPY (struct)
+        bool wasPawn = moving.type == PieceType.Pawn;
+
         moving.hasMoved = true;
         if (m.promotion != PieceType.None) moving.type = m.promotion;
 
         squares[m.to.x, m.to.y] = moving;             // put the changed copy back
         squares[m.from.x, m.from.y] = new Piece();    // empty square
 
-        turn = turn == PieceColor.White ? PieceColor.Black : PieceColor.White;
+        if (m.isEnPassant)
+            squares[m.to.x, m.from.y] = new Piece();  // remove the pawn that was jumped past
+
+        // en passant is only possible right after a 2-square pawn move
+        hasEnPassant = false;
+        if (wasPawn && Mathf.Abs(m.to.y - m.from.y) == 2)
+        {
+            hasEnPassant = true;
+            enPassantSquare = new Vector2Int(m.from.x, (m.from.y + m.to.y) / 2);   // the square in between
+        }
+
+        turn = Opponent(turn);
     }
 
     // ---------- Debug ----------

@@ -31,14 +31,19 @@ public class ChessGame : MonoBehaviour
     public float moveTime = 0.35f;        // seconds per move
     public float knightJumpHeight = 0.8f;
 
+    [Header("Game state")]
+    public TMPro.TMP_Text statusText;     // optional: "White's turn", "CHECK!" ...
+    public Color checkColor = new Color(1f, 0f, 0f, 0.7f);
+
     ChessBoard board = new ChessBoard();
     GameObject[,] pieceObjects = new GameObject[8, 8];   // which GameObject stands on which square
 
     bool hasSelection;
-    Vector2Int selectedSquare;
     List<Move> selectedMoves = new List<Move>();
     List<GameObject> highlights = new List<GameObject>();
     bool isAnimating;
+    bool gameOver;
+    GameObject checkHighlight;            // red square under a king in check
 
     void Start()
     {
@@ -46,11 +51,12 @@ public class ChessGame : MonoBehaviour
         board.SetupStart();
         SpawnPieces();
         Debug.Log(board.Print());
+        ShowStatus("White's turn");
     }
 
     void Update()
     {
-        if (Time.timeScale == 0f || isAnimating) return;   // paused or a piece is moving
+        if (gameOver || Time.timeScale == 0f || isAnimating) return;   // finished, paused or a piece is moving
         if (!Input.GetMouseButtonDown(0)) return;
 
         if (TryGetClickedSquare(out Vector2Int square))
@@ -221,8 +227,7 @@ public class ChessGame : MonoBehaviour
         ClearSelection();
 
         hasSelection = true;
-        selectedSquare = square;
-        selectedMoves = board.GetMovesForPiece(square.x, square.y);
+        selectedMoves = board.GetLegalMovesForPiece(square.x, square.y);   // only moves that don't leave your king in check
 
         AddHighlight(square, selectedColor);
         foreach (Move m in selectedMoves)
@@ -231,10 +236,15 @@ public class ChessGame : MonoBehaviour
 
     void AddHighlight(Vector2Int square, Color color)
     {
+        highlights.Add(CreateHighlight(square, color));
+    }
+
+    GameObject CreateHighlight(Vector2Int square, Color color)
+    {
         Vector3 pos = SquareToWorld(square.x, square.y) + Vector3.up * 0.01f;   // just above the tile
         GameObject h = Instantiate(highlightPrefab, pos, highlightPrefab.transform.rotation, transform);
         h.GetComponent<SpriteRenderer>().color = color;
-        highlights.Add(h);
+        return h;
     }
 
     void ClearSelection()
@@ -252,14 +262,20 @@ public class ChessGame : MonoBehaviour
     {
         isAnimating = true;
 
+        // en passant: the captured pawn is NEXT to the target square, not on it
+        Vector2Int capturedSquare = m.isEnPassant ? new Vector2Int(m.to.x, m.from.y) : m.to;
+
         GameObject moving = pieceObjects[m.from.x, m.from.y];
-        GameObject captured = pieceObjects[m.to.x, m.to.y];
+        GameObject captured = pieceObjects[capturedSquare.x, capturedSquare.y];
         Piece piece = board.squares[m.from.x, m.from.y];
+
+        if (checkHighlight != null) Destroy(checkHighlight);
 
         // 1) data first
         board.MakeMove(m);
 
         // 2) keep the visual twin in sync
+        pieceObjects[capturedSquare.x, capturedSquare.y] = null;
         pieceObjects[m.from.x, m.from.y] = null;
         pieceObjects[m.to.x, m.to.y] = moving;
 
@@ -287,7 +303,56 @@ public class ChessGame : MonoBehaviour
             pieceObjects[m.to.x, m.to.y] = SpawnPiece(board.squares[m.to.x, m.to.y], m.to.x, m.to.y);
         }
 
-        Debug.Log("Turn: " + board.turn);
         isAnimating = false;
+        AfterMove();
+    }
+
+    // ---------- Check / checkmate ----------
+
+    void AfterMove()
+    {
+        GameState state = board.GetState();   // state of the player who moves next
+        string side = board.turn == PieceColor.White ? "White" : "Black";
+        string other = board.turn == PieceColor.White ? "Black" : "White";
+
+        switch (state)
+        {
+            case GameState.Check:
+                ShowStatus(side + " is in CHECK!");
+                MarkKingInCheck();
+                break;
+
+            case GameState.Checkmate:
+                ShowStatus("CHECKMATE! " + other + " wins!");
+                MarkKingInCheck();
+                gameOver = true;
+                break;
+
+            case GameState.Stalemate:
+                ShowStatus("STALEMATE! It's a draw.");
+                gameOver = true;
+                break;
+
+            default:
+                ShowStatus(side + "'s turn");
+                break;
+        }
+    }
+
+    // Red square under the king + the character plays its Hurt animation
+    void MarkKingInCheck()
+    {
+        Vector2Int king = board.FindKing(board.turn);
+        checkHighlight = CreateHighlight(king, checkColor);   // not in "highlights", so deselecting keeps it
+
+        GameObject kingObj = pieceObjects[king.x, king.y];
+        Animator anim = kingObj != null ? kingObj.GetComponentInChildren<Animator>() : null;
+        if (anim != null) anim.SetTrigger("Hurt");
+    }
+
+    void ShowStatus(string message)
+    {
+        if (statusText != null) statusText.text = message;
+        Debug.Log(message);
     }
 }
