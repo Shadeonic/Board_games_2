@@ -218,6 +218,7 @@ public class ChessBoard
                 break;
             case PieceType.King:
                 AddStepMoves(moves, from, p.color, KingSteps);
+                AddCastlingMoves(moves, from, p);
                 break;
             case PieceType.Pawn:
                 AddPawnMoves(moves, from, p.color);
@@ -266,6 +267,45 @@ public class ChessBoard
             if (target.IsEmpty || target.color != color)
                 moves.Add(NewMove(from, to));
         }
+    }
+
+    // Castling: king moves 2 squares towards a rook, the rook jumps over to the other side.
+    // Allowed only if: king and rook never moved, nothing in between,
+    // the king is not in check and does not pass through an attacked square.
+    // (Landing on an attacked square is already blocked by the legal-move check.)
+    void AddCastlingMoves(List<Move> moves, Vector2Int from, Piece king)
+    {
+        if (king.hasMoved) return;
+
+        int row = from.y;
+        PieceColor enemy = Opponent(king.color);
+        if (IsSquareAttacked(from, enemy)) return;   // can't castle out of check
+
+        // kingside (short): rook on h, squares f and g empty, f not attacked
+        if (IsUnmovedRook(7, row, king.color) &&
+            squares[5, row].IsEmpty && squares[6, row].IsEmpty &&
+            !IsSquareAttacked(new Vector2Int(5, row), enemy))
+        {
+            Move m = NewMove(from, new Vector2Int(6, row));
+            m.isCastle = true;
+            moves.Add(m);
+        }
+
+        // queenside (long): rook on a, squares b, c and d empty, d not attacked
+        if (IsUnmovedRook(0, row, king.color) &&
+            squares[1, row].IsEmpty && squares[2, row].IsEmpty && squares[3, row].IsEmpty &&
+            !IsSquareAttacked(new Vector2Int(3, row), enemy))
+        {
+            Move m = NewMove(from, new Vector2Int(2, row));
+            m.isCastle = true;
+            moves.Add(m);
+        }
+    }
+
+    bool IsUnmovedRook(int x, int y, PieceColor color)
+    {
+        Piece p = squares[x, y];
+        return p.type == PieceType.Rook && p.color == color && !p.hasMoved;
     }
 
     void AddPawnMoves(List<Move> moves, Vector2Int from, PieceColor color)
@@ -341,6 +381,18 @@ public class ChessBoard
 
         if (m.isEnPassant)
             squares[m.to.x, m.from.y] = new Piece();  // remove the pawn that was jumped past
+
+        if (m.isCastle)
+        {
+            bool kingside = m.to.x == 6;
+            int rookFromX = kingside ? 7 : 0;
+            int rookToX = kingside ? 5 : 3;
+
+            Piece rook = squares[rookFromX, m.from.y];
+            rook.hasMoved = true;
+            squares[rookToX, m.from.y] = rook;
+            squares[rookFromX, m.from.y] = new Piece();
+        }
 
         // en passant is only possible right after a 2-square pawn move
         hasEnPassant = false;

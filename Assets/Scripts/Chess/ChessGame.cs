@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class ChessGame : MonoBehaviour
 {
@@ -31,6 +32,9 @@ public class ChessGame : MonoBehaviour
     public float moveTime = 0.35f;        // seconds per move
     public float knightJumpHeight = 0.8f;
 
+    [Header("Promotion")]
+    public GameObject promotionPanel;     // UI panel with 4 buttons (Queen, Rook, Bishop, Knight)
+
     [Header("Game state")]
     public TMPro.TMP_Text statusText;     // optional: "White's turn", "CHECK!" ...
     public Color checkColor = new Color(1f, 0f, 0f, 0.7f);
@@ -44,6 +48,12 @@ public class ChessGame : MonoBehaviour
     bool isAnimating;
     bool gameOver;
     GameObject checkHighlight;            // red square under a king in check
+    PieceType chosenPromotion;            // set by the promotion buttons
+
+    // same order in all three: Queen, Rook, Bishop, Knight
+    public UnityEngine.UI.Image[] promotionButtonImages = new UnityEngine.UI.Image[4];
+    public Sprite[] whitePromotionIcons = new Sprite[4];
+    public Sprite[] blackPromotionIcons = new Sprite[4];
 
     void Start()
     {
@@ -51,6 +61,7 @@ public class ChessGame : MonoBehaviour
         board.SetupStart();
         SpawnPieces();
         Debug.Log(board.Print());
+        if (promotionPanel != null) promotionPanel.SetActive(false);
         ShowStatus("White's turn");
     }
 
@@ -58,6 +69,7 @@ public class ChessGame : MonoBehaviour
     {
         if (gameOver || Time.timeScale == 0f || isAnimating) return;   // finished, paused or a piece is moving
         if (!Input.GetMouseButtonDown(0)) return;
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;   // clicked on UI
 
         if (TryGetClickedSquare(out Vector2Int square))
             HandleClick(square);
@@ -160,15 +172,6 @@ public class ChessGame : MonoBehaviour
         PlayerPiece circusScript = obj.GetComponent<PlayerPiece>();
         if (circusScript != null) circusScript.enabled = false;
 
-        // name label above the head
-        // NameScript nameScript = obj.GetComponent<NameScript>();
-        // if (nameScript != null)
-        // {
-        //     nameScript.SetPlayerName(p.color == PieceColor.White
-        //         ? PlayerPrefs.GetString("PlayerName", "Player")
-        //         : "Bot");
-        // }
-
         // hide the name label above the head
         foreach (TMPro.TMP_Text label in obj.GetComponentsInChildren<TMPro.TMP_Text>(true))
             label.gameObject.SetActive(false);
@@ -208,7 +211,10 @@ public class ChessGame : MonoBehaviour
                 if (m.to == square)
                 {
                     ClearSelection();
-                    StartCoroutine(PlayMove(m));
+                    if (m.promotion != PieceType.None)
+                        StartCoroutine(ChoosePromotionThenMove(m));   // ask which piece first
+                    else
+                        StartCoroutine(PlayMove(m));
                     return;
                 }
             }
@@ -269,6 +275,17 @@ public class ChessGame : MonoBehaviour
         GameObject captured = pieceObjects[capturedSquare.x, capturedSquare.y];
         Piece piece = board.squares[m.from.x, m.from.y];
 
+        // castling: the rook moves too
+        GameObject rook = null;
+        Vector2Int rookFrom = Vector2Int.zero, rookTo = Vector2Int.zero;
+        if (m.isCastle)
+        {
+            bool kingside = m.to.x == 6;
+            rookFrom = new Vector2Int(kingside ? 7 : 0, m.from.y);
+            rookTo = new Vector2Int(kingside ? 5 : 3, m.from.y);
+            rook = pieceObjects[rookFrom.x, rookFrom.y];
+        }
+
         if (checkHighlight != null) Destroy(checkHighlight);
 
         // 1) data first
@@ -278,20 +295,20 @@ public class ChessGame : MonoBehaviour
         pieceObjects[capturedSquare.x, capturedSquare.y] = null;
         pieceObjects[m.from.x, m.from.y] = null;
         pieceObjects[m.to.x, m.to.y] = moving;
+        if (rook != null)
+        {
+            pieceObjects[rookFrom.x, rookFrom.y] = null;
+            pieceObjects[rookTo.x, rookTo.y] = rook;
+        }
 
         // 3) animate: slide, the knight jumps in an arc
-        Vector3 start = moving.transform.position;
-        Vector3 end = PiecePosition(piece, m.to.x, m.to.y);
         float arc = piece.type == PieceType.Knight ? knightJumpHeight : 0f;
-        float t = 0f;
+        yield return StartCoroutine(AnimatePiece(moving, PiecePosition(piece, m.to.x, m.to.y), arc));
 
-        while (t < 1f)
+        if (rook != null)   // the rook jumps over the king
         {
-            t = Mathf.Min(t + Time.deltaTime / moveTime, 1f);
-            Vector3 pos = Vector3.Lerp(start, end, t);
-            pos.y += Mathf.Sin(t * Mathf.PI) * arc;
-            moving.transform.position = pos;
-            yield return null;
+            Piece rookPiece = board.squares[rookTo.x, rookTo.y];
+            yield return StartCoroutine(AnimatePiece(rook, PiecePosition(rookPiece, rookTo.x, rookTo.y), knightJumpHeight));
         }
 
         if (captured != null) Destroy(captured);
@@ -305,6 +322,68 @@ public class ChessGame : MonoBehaviour
 
         isAnimating = false;
         AfterMove();
+    }
+
+    // Moves one piece to "end". Character kings play their Walk animation on the way.
+    IEnumerator AnimatePiece(GameObject obj, Vector3 end, float arc)
+    {
+        Animator anim = obj.GetComponentInChildren<Animator>();   // only the character kings have one
+        if (anim != null)
+        {
+            anim.SetBool("Idle", false);
+            anim.SetBool("Walk", true);
+        }
+
+        Vector3 start = obj.transform.position;
+        float t = 0f;
+
+        while (t < 1f)
+        {
+            t = Mathf.Min(t + Time.deltaTime / moveTime, 1f);
+            Vector3 pos = Vector3.Lerp(start, end, t);
+            pos.y += Mathf.Sin(t * Mathf.PI) * arc;
+            obj.transform.position = pos;
+            yield return null;
+        }
+
+        if (anim != null)
+        {
+            anim.SetBool("Walk", false);
+            anim.SetBool("Idle", true);
+        }
+    }
+
+    // ---------- Promotion ----------
+
+    IEnumerator ChoosePromotionThenMove(Move m)
+    {
+        isAnimating = true;   // no board clicks while choosing
+
+        if (promotionPanel != null)
+        {
+            chosenPromotion = PieceType.None;
+
+            // show the pictures in the color of the pawn that promotes
+            PieceColor color = board.squares[m.from.x, m.from.y].color;
+            Sprite[] icons = color == PieceColor.White ? whitePromotionIcons : blackPromotionIcons;
+            for (int i = 0; i < promotionButtonImages.Length; i++)
+                if (promotionButtonImages[i] != null && icons[i] != null)
+                    promotionButtonImages[i].sprite = icons[i];
+
+            promotionPanel.SetActive(true);
+            yield return new WaitUntil(() => chosenPromotion != PieceType.None);
+            promotionPanel.SetActive(false);
+            m.promotion = chosenPromotion;
+        }
+        // no panel assigned → stays Queen
+
+        yield return StartCoroutine(PlayMove(m));
+    }
+
+    // The promotion buttons call this. 2 = Knight, 3 = Bishop, 4 = Rook, 5 = Queen (numbers from the PieceType enum)
+    public void ChoosePromotion(int pieceType)
+    {
+        chosenPromotion = (PieceType)pieceType;
     }
 
     // ---------- Check / checkmate ----------
