@@ -405,6 +405,89 @@ public class ChessBoard
         turn = Opponent(turn);
     }
 
+    // ---------- Talking to Stockfish ----------
+
+    // The position as a FEN string, the standard text format for chess positions,
+    // e.g. "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1"
+    public string ToFen()
+    {
+        StringBuilder sb = new StringBuilder();
+
+        // 1) pieces, row 8 first; numbers = how many empty squares in a row
+        for (int y = 7; y >= 0; y--)
+        {
+            int empty = 0;
+            for (int x = 0; x < 8; x++)
+            {
+                Piece p = squares[x, y];
+                if (p.IsEmpty) { empty++; continue; }
+
+                if (empty > 0) { sb.Append(empty); empty = 0; }
+                sb.Append(Letter(p));   // White = capital letters, like in FEN
+            }
+            if (empty > 0) sb.Append(empty);
+            if (y > 0) sb.Append('/');
+        }
+
+        // 2) whose turn
+        sb.Append(turn == PieceColor.White ? " w " : " b ");
+
+        // 3) castling rights
+        string castling = "";
+        if (HasCastleRight(PieceColor.White, 7)) castling += "K";
+        if (HasCastleRight(PieceColor.White, 0)) castling += "Q";
+        if (HasCastleRight(PieceColor.Black, 7)) castling += "k";
+        if (HasCastleRight(PieceColor.Black, 0)) castling += "q";
+        sb.Append(castling == "" ? "-" : castling);
+
+        // 4) en passant square, 5) move counters (not tracked, standard values)
+        sb.Append(' ').Append(hasEnPassant ? SquareName(enPassantSquare) : "-");
+        sb.Append(" 0 1");
+
+        return sb.ToString();
+    }
+
+    bool HasCastleRight(PieceColor color, int rookX)
+    {
+        int row = color == PieceColor.White ? 0 : 7;
+        Piece king = squares[4, row];
+        return king.type == PieceType.King && king.color == color && !king.hasMoved
+            && IsUnmovedRook(rookX, row, color);
+    }
+
+    public static string SquareName(Vector2Int s) => ((char)('a' + s.x)).ToString() + (s.y + 1);   // (4,3) → "e4"
+
+    // Turns Stockfish's answer ("e7e5", "e1g1" = castling, "e7e8q" = promotion) into one of OUR legal moves
+    public bool TryParseUci(string uci, out Move move)
+    {
+        move = default;
+        if (string.IsNullOrEmpty(uci) || uci.Length < 4) return false;
+
+        Vector2Int from = new Vector2Int(uci[0] - 'a', uci[1] - '1');
+        Vector2Int to = new Vector2Int(uci[2] - 'a', uci[3] - '1');
+        if (!InBounds(from.x, from.y) || !InBounds(to.x, to.y)) return false;
+
+        foreach (Move m in GetLegalMovesForPiece(from.x, from.y))
+        {
+            if (m.to != to) continue;
+
+            move = m;
+            if (uci.Length >= 5)   // 5th letter = promotion piece
+            {
+                move.promotion = uci[4] switch
+                {
+                    'n' => PieceType.Knight,
+                    'b' => PieceType.Bishop,
+                    'r' => PieceType.Rook,
+                    _ => PieceType.Queen
+                };
+            }
+            return true;
+        }
+
+        return false;   // not a legal move in our position
+    }
+
     // ---------- Debug ----------
 
     // The board as text, White = capital letters
@@ -424,12 +507,8 @@ public class ChessBoard
     {
         char c = p.type switch
         {
-            PieceType.Pawn => 'p',
-            PieceType.Knight => 'n',
-            PieceType.Bishop => 'b',
-            PieceType.Rook => 'r',
-            PieceType.Queen => 'q',
-            PieceType.King => 'k',
+            PieceType.Pawn => 'p', PieceType.Knight => 'n', PieceType.Bishop => 'b',
+            PieceType.Rook => 'r', PieceType.Queen => 'q', PieceType.King => 'k',
             _ => '.'
         };
         return p.color == PieceColor.White && c != '.' ? char.ToUpper(c) : c;

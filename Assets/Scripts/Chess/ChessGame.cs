@@ -23,6 +23,7 @@ public class ChessGame : MonoBehaviour
     public GameObject[] characterPrefabs;
     public float kingScale = 1f;
     public float kingHeight = 0f;
+    [Range(0.2f, 1f)] public float kingClickSize = 0.6f;   // how much of the picture is clickable
 
     [Header("Selecting and moving")]
     public GameObject highlightPrefab;   // flat white square, like the tile
@@ -32,8 +33,20 @@ public class ChessGame : MonoBehaviour
     public float moveTime = 0.35f;        // seconds per move
     public float knightJumpHeight = 0.8f;
 
+    [Header("Extras")]
+    public BoardAnnotations annotations;   // arrows and marks (optional)
+
     [Header("Promotion")]
     public GameObject promotionPanel;     // UI panel with 4 buttons (Queen, Rook, Bishop, Knight)
+
+    [Header("Bot (Stockfish)")]
+    public StockfishEngine engine;
+    public bool playAgainstBot = true;
+    public PieceColor botColor = PieceColor.Black;
+    [Range(0, 20)] public int botSkill = 5;   // Stockfish Skill Level
+    [Range(1, 20)] public int botDepth = 5;   // how many moves ahead it looks
+    public int botMoveTimeMs = 500;           // max thinking time
+    public float botMinThinkTime = 0.6f;      // so the bot doesn't move instantly
 
     [Header("Game state")]
     public TMPro.TMP_Text statusText;     // optional: "White's turn", "CHECK!" ...
@@ -49,11 +62,7 @@ public class ChessGame : MonoBehaviour
     bool gameOver;
     GameObject checkHighlight;            // red square under a king in check
     PieceType chosenPromotion;            // set by the promotion buttons
-
-    // same order in all three: Queen, Rook, Bishop, Knight
-    public UnityEngine.UI.Image[] promotionButtonImages = new UnityEngine.UI.Image[4];
-    public Sprite[] whitePromotionIcons = new Sprite[4];
-    public Sprite[] blackPromotionIcons = new Sprite[4];
+    bool engineReady;
 
     void Start()
     {
@@ -62,16 +71,22 @@ public class ChessGame : MonoBehaviour
         SpawnPieces();
         Debug.Log(board.Print());
         if (promotionPanel != null) promotionPanel.SetActive(false);
+
+        if (playAgainstBot)
+            engineReady = engine != null && engine.StartEngine();   // false → bot plays random moves
+
         ShowStatus("White's turn");
     }
 
+    bool IsBotTurn => playAgainstBot && board.turn == botColor;
+
     void Update()
     {
-        if (gameOver || Time.timeScale == 0f || isAnimating) return;   // finished, paused or a piece is moving
+        if (gameOver || Time.timeScale == 0f || isAnimating || IsBotTurn) return;   // finished, paused, moving, or the bot's turn
         if (!Input.GetMouseButtonDown(0)) return;
         if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;   // clicked on UI
 
-        if (TryGetClickedSquare(out Vector2Int square))
+        if (TryGetSquareUnderMouse(out Vector2Int square))
             HandleClick(square);
         else
             ClearSelection();   // clicked outside the board
@@ -127,7 +142,36 @@ public class ChessGame : MonoBehaviour
     {
         GameObject obj = (p.type == PieceType.King) ? SpawnKing(p, x, y) : SpawnNormalPiece(p, x, y);
         obj.name = p.color + "_" + p.type;   // White_Knight
+        AddClickCollider(obj);
         return obj;
+    }
+
+    // Colliders let the mouse "hit" the piece itself, not only the tile under it
+    void AddClickCollider(GameObject obj)
+    {
+        if (obj.GetComponentInChildren<Collider>() != null) return;   // already has one
+
+        // 3D models: a collider in the exact shape of the model
+        foreach (MeshFilter mf in obj.GetComponentsInChildren<MeshFilter>())
+            mf.gameObject.AddComponent<MeshCollider>();
+
+        // 2D characters: a box around the VISIBLE part of the picture, made smaller
+        foreach (SpriteRenderer sr in obj.GetComponentsInChildren<SpriteRenderer>())
+        {
+            if (sr.sprite == null) continue;
+
+            // sprite.vertices = outline of the non-transparent pixels
+            Vector2 min = sr.sprite.vertices[0], max = sr.sprite.vertices[0];
+            foreach (Vector2 v in sr.sprite.vertices)
+            {
+                min = Vector2.Min(min, v);
+                max = Vector2.Max(max, v);
+            }
+
+            BoxCollider box = sr.gameObject.AddComponent<BoxCollider>();
+            box.center = (min + max) / 2f;
+            box.size = new Vector3((max.x - min.x) * kingClickSize, (max.y - min.y) * kingClickSize, 0.2f);
+        }
     }
 
     GameObject SpawnNormalPiece(Piece p, int x, int y)
@@ -176,6 +220,11 @@ public class ChessGame : MonoBehaviour
         foreach (TMPro.TMP_Text label in obj.GetComponentsInChildren<TMPro.TMP_Text>(true))
             label.gameObject.SetActive(false);
 
+        // the king is a flat picture: always turn it towards the camera (needed for side views)
+        FaceCameraScript face = obj.AddComponent<FaceCameraScript>();
+        face.faceCamera = true;
+        face.pulse = false;
+
         return obj;
     }
 
@@ -187,12 +236,43 @@ public class ChessGame : MonoBehaviour
 
     // ---------- Clicking ----------
 
-    // Which square is under the mouse? Uses an invisible flat plane at board height (no colliders needed)
-    bool TryGetClickedSquare(out Vector2Int square)
+    // Which square is under the mouse?
+    // 1) if the mouse is on a piece (its collider) → that piece's square
+    // 2) otherwise → the square on the floor, using an invisible flat plane at board height
+// Which square is under the mouse?
+public bool TryGetSquareUnderMouse(out Vector2Int square)
+{
+    square = default;
+    Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
+
+    bool hasFloor = TryGetFloorSquare(ray, out Vector2Int floorSquare);
+    bool hasPiece = TryGetPieceSquare(ray, out Vector2Int pieceSquare, out bool hitFlatCharacter);
+
+    // A flat character king stands in front of the tile you aimed at:
+    // if that tile is useful (a move target or your own piece), the tile wins
+    if (hasPiece && hasFloor && hitFlatCharacter && pieceSquare != floorSquare)
+    {
+        Piece floorPiece = board.squares[floorSquare.x, floorSquare.y];
+        bool floorIsOwnPiece = !floorPiece.IsEmpty && floorPiece.color == board.turn;
+        bool floorIsTarget = IsSelectedTarget(floorSquare);
+        bool pieceIsTarget = IsSelectedTarget(pieceSquare);
+
+        if (!pieceIsTarget && (floorIsTarget || floorIsOwnPiece))
+        {
+            square = floorSquare;
+            return true;
+        }
+    }
+
+    if (hasPiece) { square = pieceSquare; return true; }
+    if (hasFloor) { square = floorSquare; return true; }
+    return false;
+}
+
+    // The square on the floor under the mouse (invisible flat plane at board height)
+    bool TryGetFloorSquare(Ray ray, out Vector2Int square)
     {
         square = default;
-
-        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
         Plane boardPlane = new Plane(Vector3.up, transform.position);
         if (!boardPlane.Raycast(ray, out float distance)) return false;
 
@@ -201,14 +281,51 @@ public class ChessGame : MonoBehaviour
         return ChessBoard.InBounds(square.x, square.y);
     }
 
+    // The square of the piece the mouse is on (via its collider)
+    bool TryGetPieceSquare(Ray ray, out Vector2Int square, out bool hitFlatCharacter)
+    {
+        square = default;
+        hitFlatCharacter = false;
+        if (!Physics.Raycast(ray, out RaycastHit hit, 500f)) return false;
+
+        for (int x = 0; x < 8; x++)
+        {
+            for (int y = 0; y < 8; y++)
+            {
+                GameObject obj = pieceObjects[x, y];
+                if (obj != null && hit.transform.IsChildOf(obj.transform))
+                {
+                    square = new Vector2Int(x, y);
+                    hitFlatCharacter = hit.collider.GetComponent<SpriteRenderer>() != null;   // a 2D character
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    bool IsSelectedTarget(Vector2Int square)
+    {
+        if (!hasSelection) return false;
+        foreach (Move m in selectedMoves)
+            if (m.to == square) return true;
+        return false;
+    }
+
     void HandleClick(Vector2Int square)
     {
+        Piece clicked = board.squares[square.x, square.y];
+
         // 1) a piece is selected and the clicked square is one of its moves → move
         if (hasSelection)
         {
             foreach (Move m in selectedMoves)
             {
-                if (m.to == square)
+                // castling also works by clicking the rook (king selected → click own rook)
+                bool clickedCastleRook = m.isCastle &&
+                    square.y == m.to.y && square.x == (m.to.x == 6 ? 7 : 0);
+
+                if (m.to == square || clickedCastleRook)
                 {
                     ClearSelection();
                     if (m.promotion != PieceType.None)
@@ -221,7 +338,6 @@ public class ChessGame : MonoBehaviour
         }
 
         // 2) clicked one of your own pieces → select it
-        Piece clicked = board.squares[square.x, square.y];
         if (!clicked.IsEmpty && clicked.color == board.turn)
             Select(square);
         else
@@ -287,6 +403,7 @@ public class ChessGame : MonoBehaviour
         }
 
         if (checkHighlight != null) Destroy(checkHighlight);
+        if (annotations != null) annotations.ClearAll();   // arrows and marks disappear after a move
 
         // 1) data first
         board.MakeMove(m);
@@ -362,14 +479,6 @@ public class ChessGame : MonoBehaviour
         if (promotionPanel != null)
         {
             chosenPromotion = PieceType.None;
-
-            // show the pictures in the color of the pawn that promotes
-            PieceColor color = board.squares[m.from.x, m.from.y].color;
-            Sprite[] icons = color == PieceColor.White ? whitePromotionIcons : blackPromotionIcons;
-            for (int i = 0; i < promotionButtonImages.Length; i++)
-                if (promotionButtonImages[i] != null && icons[i] != null)
-                    promotionButtonImages[i].sprite = icons[i];
-
             promotionPanel.SetActive(true);
             yield return new WaitUntil(() => chosenPromotion != PieceType.None);
             promotionPanel.SetActive(false);
@@ -416,6 +525,46 @@ public class ChessGame : MonoBehaviour
                 ShowStatus(side + "'s turn");
                 break;
         }
+
+        if (!gameOver && IsBotTurn)
+            StartCoroutine(BotTurn());
+    }
+
+    // ---------- Bot ----------
+
+    IEnumerator BotTurn()
+    {
+        isAnimating = true;   // no clicks while the bot thinks
+        ShowStatus("Bot is thinking...");
+        float started = Time.time;
+
+        Move move = default;
+        bool found = false;
+
+        if (engineReady)
+        {
+            engine.SetSkill(botSkill);
+            engine.StartSearch(board.ToFen(), botDepth, botMoveTimeMs);
+
+            float timeout = Time.realtimeSinceStartup + 10f;   // never wait forever
+            yield return new WaitUntil(() => engine.BestMove != null || Time.realtimeSinceStartup > timeout);
+
+            found = engine.BestMove != null && board.TryParseUci(engine.BestMove, out move);
+            if (!found) Debug.LogWarning("Stockfish gave no usable move: " + engine.BestMove);
+        }
+
+        // fallback: Stockfish missing or blocked → random legal move
+        if (!found)
+        {
+            List<Move> all = board.GetAllLegalMoves(board.turn);
+            move = all[Random.Range(0, all.Count)];   // there is always one, otherwise the game would be over
+        }
+
+        // a short pause so the bot doesn't move instantly
+        float wait = botMinThinkTime - (Time.time - started);
+        if (wait > 0f) yield return new WaitForSeconds(wait);
+
+        yield return StartCoroutine(PlayMove(move));
     }
 
     // Red square under the king + the character plays its Hurt animation
