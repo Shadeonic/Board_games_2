@@ -24,7 +24,7 @@ public class CameraViews : MonoBehaviour
         for (int i = 0; i < views.Length && i < 9; i++)
             if (Input.GetKeyDown(KeyCode.Alpha1 + i)) GoTo(i);
 
-        if (Input.GetKeyDown(KeyCode.C)) NextView();
+        if (Input.GetKeyDown(KeyCode.Tab)) NextView();
 
         if (t < 1f)
         {

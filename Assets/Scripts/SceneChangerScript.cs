@@ -54,7 +54,7 @@ public class SceneChangerScript : MonoBehaviour
         } else if (string.Equals(action, "restart", StringComparison.OrdinalIgnoreCase))
         {
             yield return fadeScript.FadeOut(0.1f);
-            SceneManager.LoadScene(2, LoadSceneMode.Single);
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex, LoadSceneMode.Single);
         }
     }
 

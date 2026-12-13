@@ -1,6 +1,8 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using System.Security.Cryptography;
+using System.Text;
 
 // Hidden developer panel: Ctrl + Shift + F12 opens/closes it.
 // There is no button for it anywhere, so normal players won't find it.
@@ -14,6 +16,11 @@ public class AdminPanel : MonoBehaviour
     public Slider depthSlider;      // 1–20
     public Slider moveTimeSlider;   // milliseconds
     public TMP_Text infoText;
+    [Tooltip("SHA-256 hash of the admin password (lowercase hex)")]
+    public string passwordHash = "";
+
+    static bool unlocked;                            // stays unlocked until the game closes
+    StringBuilder typed = new StringBuilder();
 
     void Start()
     {
@@ -26,11 +33,49 @@ public class AdminPanel : MonoBehaviour
 
     void Update()
     {
+        ReadPassword();
+
         bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
         bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
 
-        if (ctrl && shift && Input.GetKeyDown(KeyCode.F12))
+        // the combo only works after the password was entered
+        if (unlocked && ctrl && shift && Input.GetKeyDown(KeyCode.F12))
             Toggle();
+    }
+
+    // Collects typed letters. Enter = check them against the hash.
+    void ReadPassword()
+    {
+        foreach (char c in Input.inputString)
+        {
+            if (c == '\b')                       // Backspace
+            {
+                if (typed.Length > 0) typed.Length--;
+            }
+            else if (c == '\n' || c == '\r')     // Enter
+            {
+                if (Sha256(typed.ToString()) == passwordHash.Trim().ToLower())
+                    unlocked = true;
+                typed.Clear();                   // start fresh after every Enter
+            }
+            else
+            {
+                typed.Append(c);
+                if (typed.Length > 64) typed.Remove(0, typed.Length - 64);   // don't grow forever
+            }
+        }
+    }
+
+    // Text → SHA-256 → 64 hex characters (same as sha256sum in Git Bash)
+    static string Sha256(string text)
+    {
+        using (SHA256 sha = SHA256.Create())
+        {
+            byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(text));
+            StringBuilder sb = new StringBuilder();
+            foreach (byte b in bytes) sb.Append(b.ToString("x2"));   // each byte as 2 hex characters
+            return sb.ToString();
+        }
     }
 
     void Toggle()

@@ -71,6 +71,13 @@ public class ChessGame : MonoBehaviour
     public AudioSource sfx;
     public AudioClip winSound, loseSound, drawSound;
 
+    [Header("Piece sounds")]
+    public AudioClip moveSound;
+    public AudioClip captureSound;
+    public AudioClip castleSound;
+    public AudioClip promoteSound;
+    public AudioClip checkSound;
+
     float startTime;
     int whiteMoves;   // your moves (you are White)
 
@@ -452,6 +459,11 @@ public class ChessGame : MonoBehaviour
             yield return StartCoroutine(AnimatePiece(rook, PiecePosition(rookPiece, rookTo.x, rookTo.y), knightJumpHeight));
         }
 
+        // the sound when the piece lands
+        if (m.isCastle) PlaySound(castleSound);
+        else if (captured != null) PlaySound(captureSound);
+        else PlaySound(moveSound);
+
         if (captured != null) Destroy(captured);
 
         // 4) promotion: the pawn's object is replaced by the new piece
@@ -459,6 +471,7 @@ public class ChessGame : MonoBehaviour
         {
             Destroy(moving);
             pieceObjects[m.to.x, m.to.y] = SpawnPiece(board.squares[m.to.x, m.to.y], m.to.x, m.to.y);
+            PlaySound(promoteSound);
         }
 
         isAnimating = false;
@@ -531,11 +544,13 @@ public class ChessGame : MonoBehaviour
         {
             case GameState.Check:
                 ShowStatus(side + " is in CHECK!");
+                PlaySound(checkSound);
                 MarkKingInCheck();
                 break;
 
             case GameState.Checkmate:
                 ShowStatus("CHECKMATE! " + other + " wins!");
+                PlaySound(checkSound);
                 MarkKingInCheck();
                 gameOver = true;
                 StartCoroutine(EndGame(state));
@@ -657,5 +672,10 @@ public class ChessGame : MonoBehaviour
         if (sfx != null && clip != null) sfx.PlayOneShot(clip);
 
         if (endPanel != null) endPanel.SetActive(true);
+    }
+
+    void PlaySound(AudioClip clip)
+    {
+        if (sfx != null && clip != null) sfx.PlayOneShot(clip);
     }
 }
