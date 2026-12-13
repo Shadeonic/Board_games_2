@@ -20,6 +20,7 @@ public class ChooseCharacterScript : MonoBehaviour
     int savedCircusValue;
     int savedChessValue;
     int currentGame = 0;
+    public TMPro.TMP_Dropdown colorDropdown;   // 0 = White, 1 = Random, 2 = Black (only Chess vs Bot)
 
     TMPro.TMP_Dropdown CountDropdown => playerDropdownCount.GetComponent<TMPro.TMP_Dropdown>();
 
@@ -82,6 +83,7 @@ public class ChooseCharacterScript : MonoBehaviour
 
         if (chess)
         {
+            PlayerPrefs.SetInt("ChessColor", colorDropdown != null ? colorDropdown.value : 0);
             PlayerPrefs.SetInt("ChessMode", choice);   // 0 = vs Bot, 1 = 2 Players
             PlayerPrefs.SetInt("ChessDifficulty", difficultyDropdown != null ? difficultyDropdown.value : 1);
             playerCount = choice == 0 ? 1 : 2;
@@ -133,11 +135,12 @@ public class ChooseCharacterScript : MonoBehaviour
         UpdateDifficultyVisibility();
     }
 
-    // difficulty only makes sense in Chess vs Bot
+    // color and difficulty only make sense in Chess vs Bot
     void UpdateDifficultyVisibility()
     {
-        if (difficultyDropdown == null) return;
         bool show = currentGame == 1 && CountDropdown.value == 0;
-        difficultyDropdown.gameObject.SetActive(show);
+
+        if (colorDropdown != null) colorDropdown.gameObject.SetActive(show);
+        if (difficultyDropdown != null) difficultyDropdown.gameObject.SetActive(show);
     }
 }

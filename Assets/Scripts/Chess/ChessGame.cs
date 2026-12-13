@@ -84,6 +84,9 @@ public class ChessGame : MonoBehaviour
     Dictionary<string, int> positionCounts = new Dictionary<string, int>();   // how often each position appeared
     string drawReason = "";
 
+    public CameraViews cameraViews;
+    PieceColor playerColor = PieceColor.White;
+
     void Start()
     {
         startTime = Time.time;
@@ -106,10 +109,23 @@ public class ChessGame : MonoBehaviour
             default: botSkill = 5;  botDepth = 5;  botMoveTimeMs = 1000; break;   // Normal
         }
 
+        // which color do you play?
+        int colorChoice = PlayerPrefs.GetInt("ChessColor", 0);   // 0 White, 1 Random, 2 Black
+        if (!playAgainstBot) colorChoice = 0;                    // 2 players: White sits at the camera
+        if (colorChoice == 1) colorChoice = Random.Range(0, 2) == 0 ? 0 : 2;
+
+        playerColor = colorChoice == 2 ? PieceColor.Black : PieceColor.White;
+        botColor = ChessBoard.Opponent(playerColor);
+
+        if (cameraViews != null)
+            cameraViews.JumpTo(playerColor == PieceColor.White ? 0 : 1);   // your side of the board
+
         if (playAgainstBot)
             engineReady = engine != null && engine.StartEngine();   // false → bot plays random moves
 
         ShowStatus("White's turn");
+        // if you play Black, the bot (White) makes the first move
+        if (IsBotTurn) StartCoroutine(BotTurn());
     }
 
     bool IsBotTurn => playAgainstBot && board.turn == botColor;
@@ -236,7 +252,7 @@ public class ChessGame : MonoBehaviour
         int index = playerIndex;
 
         // the bot gets a random character that isn't yours
-        if (p.color == PieceColor.Black && characterPrefabs.Length > 1)
+        if (p.color != playerColor && characterPrefabs.Length > 1)
         {
             while (index == playerIndex)
                 index = Random.Range(0, characterPrefabs.Length);
@@ -441,7 +457,7 @@ public class ChessGame : MonoBehaviour
 
         // 1) data first
         board.MakeMove(m);
-        if (piece.color == PieceColor.White) whiteMoves++;
+        if (piece.color == playerColor) whiteMoves++;   // your moves (White or Black)
 
         // 2) keep the visual twin in sync
         pieceObjects[capturedSquare.x, capturedSquare.y] = null;

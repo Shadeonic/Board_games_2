@@ -12,11 +12,11 @@ public class CameraViews : MonoBehaviour
     Vector3 fromPosition;
     Quaternion fromRotation;
     float t = 1f;                  // 1 = not moving
+    bool positioned;   // true once someone chose the start view
 
     void Start()
     {
-        if (views.Length > 0)
-            transform.SetPositionAndRotation(views[0].position, views[0].rotation);
+        if (!positioned && views.Length > 0) JumpTo(0);   // default: White's side
     }
 
     void Update()
@@ -48,5 +48,15 @@ public class CameraViews : MonoBehaviour
         fromPosition = transform.position;
         fromRotation = transform.rotation;
         t = 0f;
+    }
+
+    // Instantly (no smooth move) put the camera on a view; used at the start of the game
+    public void JumpTo(int index)
+    {
+        if (index < 0 || index >= views.Length) return;
+        current = index;
+        t = 1f;   // not moving
+        transform.SetPositionAndRotation(views[index].position, views[index].rotation);
+        positioned = true;
     }
 }
