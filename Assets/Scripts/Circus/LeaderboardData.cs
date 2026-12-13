@@ -62,10 +62,7 @@ public static class LeaderboardData
             date = DateTime.Now.ToString("yyyy-MM-dd")
         });
 
-        list.Sort((a, b) => b.points.CompareTo(a.points));   // most points first
-
-        LeaderboardFile f = new LeaderboardFile { entries = list };
-        File.WriteAllText(FilePath, JsonUtility.ToJson(f, true));
+        SaveList(list);   // sorts and saves safely (try/catch)
     }
 
     public static string FormatTime(float seconds)   // 125 → "02:05"
@@ -76,11 +73,11 @@ public static class LeaderboardData
 
     public static int CalculatePoints(float seconds, int badTiles, bool won)
     {
-        int points = 1000;
-        if (won) points += 500;
-        points -= Mathf.FloorToInt(seconds);   // −1 per second
-        points -= badTiles * 50;               // −50 per bad tile
-        return Mathf.Max(0, points);
+        int points = 2000;
+        if (won) points += 1000;
+        points -= Mathf.FloorToInt(seconds / 2f); // −1 per 2 seconds
+        points -= badTiles * 50; // −50 per bad tile
+        return Mathf.Max(10, points);
     }
 
     public static void AddChess(string playerName, float time, int moves, string result, int difficulty)

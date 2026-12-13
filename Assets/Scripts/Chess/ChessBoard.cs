@@ -2,13 +2,15 @@
 using System.Text;
 using UnityEngine;
 
-public enum GameState { Playing, Check, Checkmate, Stalemate }
+public enum GameState { Playing, Check, Checkmate, Stalemate, Draw }
 
 // The chess rules as plain data. Not a MonoBehaviour: it isn't put on any object.
 public class ChessBoard
 {
     public Piece[,] squares = new Piece[8, 8];   // [x, y]: x = column a–h, y = row 1–8
     public PieceColor turn = PieceColor.White;
+    public int halfmoveClock;        // moves since the last capture or pawn move (50-move rule = 100)
+    public int fullmoveNumber = 1;   // goes up after every Black move
 
     // En passant: after a pawn moves 2 squares, the square it jumped over can be captured onto,
     // but only on the very next move
@@ -57,6 +59,8 @@ public class ChessBoard
 
         turn = PieceColor.White;
         hasEnPassant = false;
+        halfmoveClock = 0;
+        fullmoveNumber = 1;
     }
 
     public static bool InBounds(int x, int y) => x >= 0 && x < 8 && y >= 0 && y < 8;
@@ -72,6 +76,8 @@ public class ChessBoard
         copy.turn = turn;
         copy.hasEnPassant = hasEnPassant;
         copy.enPassantSquare = enPassantSquare;
+        copy.halfmoveClock = halfmoveClock;
+        copy.fullmoveNumber = fullmoveNumber;
         return copy;
     }
 
@@ -402,6 +408,12 @@ public class ChessBoard
             enPassantSquare = new Vector2Int(m.from.x, (m.from.y + m.to.y) / 2);   // the square in between
         }
 
+        // 50-move rule counter: reset by any pawn move or capture
+        bool isCapture = !m.captured.IsEmpty;   // en passant captures are included (captured is set for them)
+        halfmoveClock = (wasPawn || isCapture) ? 0 : halfmoveClock + 1;
+
+        if (turn == PieceColor.Black) fullmoveNumber++;   // Black just moved → next full move
+
         turn = Opponent(turn);
     }
 
@@ -442,7 +454,7 @@ public class ChessBoard
 
         // 4) en passant square, 5) move counters (not tracked, standard values)
         sb.Append(' ').Append(hasEnPassant ? SquareName(enPassantSquare) : "-");
-        sb.Append(" 0 1");
+        sb.Append(' ').Append(halfmoveClock).Append(' ').Append(fullmoveNumber);
 
         return sb.ToString();
     }
@@ -486,6 +498,51 @@ public class ChessBoard
         }
 
         return false;   // not a legal move in our position
+    }
+
+    // ---------- Draw rules ----------
+
+    // The position for repetition: pieces + whose turn + castling + en passant (FEN without the counters)
+    public string PositionKey()
+    {
+        string[] parts = ToFen().Split(' ');
+        return parts[0] + " " + parts[1] + " " + parts[2] + " " + parts[3];
+    }
+
+    public bool IsFiftyMoveDraw() => halfmoveClock >= 100;   // 50 moves by each player
+
+    // Positions where nobody can ever checkmate:
+    // only kings / one knight / bishops that all stand on the same square color
+    public bool IsInsufficientMaterial()
+    {
+        int knights = 0;
+        bool bishopOnLight = false, bishopOnDark = false;
+
+        for (int x = 0; x < 8; x++)
+        {
+            for (int y = 0; y < 8; y++)
+            {
+                Piece p = squares[x, y];
+                if (p.IsEmpty || p.type == PieceType.King) continue;
+
+                switch (p.type)
+                {
+                    case PieceType.Knight:
+                        knights++;
+                        break;
+                    case PieceType.Bishop:
+                        if ((x + y) % 2 == 0) bishopOnDark = true;   // a1 (0,0) is dark
+                        else bishopOnLight = true;
+                        break;
+                    default:
+                        return false;   // pawn, rook or queen → mate is still possible
+                }
+            }
+        }
+
+        if (knights == 0) return !(bishopOnLight && bishopOnDark);   // no bishops, or all on one color
+        if (knights == 1) return !bishopOnLight && !bishopOnDark;    // a single knight and nothing else
+        return false;                                                 // two knights, knight + bishop… → play on
     }
 
     // ---------- Debug ----------

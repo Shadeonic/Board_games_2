@@ -81,12 +81,16 @@ public class ChessGame : MonoBehaviour
     float startTime;
     int whiteMoves;   // your moves (you are White)
 
+    Dictionary<string, int> positionCounts = new Dictionary<string, int>();   // how often each position appeared
+    string drawReason = "";
+
     void Start()
     {
         startTime = Time.time;
         if (endPanel != null) endPanel.SetActive(false);
         BuildTiles();
         board.SetupStart();
+        RecordPosition();   // the starting position counts as the 1st appearance
         SpawnPieces();
         Debug.Log(board.Print());
         if (promotionPanel != null) promotionPanel.SetActive(false);
@@ -537,6 +541,17 @@ public class ChessGame : MonoBehaviour
     void AfterMove()
     {
         GameState state = board.GetState();   // state of the player who moves next
+        int repetitions = RecordPosition();
+
+        // draw rules (checkmate and stalemate come first: a mating move wins even on move 50)
+        if (state == GameState.Playing || state == GameState.Check)
+        {
+            if (repetitions >= 3) drawReason = "Threefold repetition";
+            else if (board.IsFiftyMoveDraw()) drawReason = "50-move rule";
+            else if (board.IsInsufficientMaterial()) drawReason = "Not enough material to checkmate";
+
+            if (drawReason != "") state = GameState.Draw;
+        }
         string side = board.turn == PieceColor.White ? "White" : "Black";
         string other = board.turn == PieceColor.White ? "Black" : "White";
 
@@ -558,6 +573,12 @@ public class ChessGame : MonoBehaviour
 
             case GameState.Stalemate:
                 ShowStatus("STALEMATE! It's a draw.");
+                gameOver = true;
+                StartCoroutine(EndGame(state));
+                break;
+
+            case GameState.Draw:
+                ShowStatus("DRAW! " + drawReason);
                 gameOver = true;
                 StartCoroutine(EndGame(state));
                 break;
@@ -632,7 +653,7 @@ public class ChessGame : MonoBehaviour
         float time = Time.time - startTime;     // pause time doesn't count
         string title, result;
 
-        if (state == GameState.Stalemate)
+        if (state == GameState.Stalemate || state == GameState.Draw)
         {
             title = "DRAW";
             result = "Draw";
@@ -654,6 +675,8 @@ public class ChessGame : MonoBehaviour
         }
 
         string info = "Moves: " + whiteMoves + "\nTime: " + LeaderboardData.FormatTime(time);
+        if (drawReason != "") info = drawReason + "\n" + info;
+        else if (state == GameState.Stalemate) info = "Stalemate\n" + info;
 
         // only games against the bot go to the leaderboard
         if (playAgainstBot)
@@ -662,7 +685,7 @@ public class ChessGame : MonoBehaviour
             int points = LeaderboardData.CalculateChessPoints(result, difficulty, whiteMoves);
             LeaderboardData.AddChess(PlayerPrefs.GetString("PlayerName", "Player"), time, whiteMoves, result, difficulty);
 
-            info = "Difficulty: " + LeaderboardData.DifficultyNames[difficulty] + "\n" + info + "\nPoints: " + points;
+            info = "Difficulty: " + LeaderboardData.DifficultyNames[Mathf.Clamp(difficulty, 0, LeaderboardData.DifficultyNames.Length - 1)] + "\n" + info + "\nPoints: " + points;
         }
 
         if (endTitleText != null) endTitleText.text = title;
@@ -672,6 +695,16 @@ public class ChessGame : MonoBehaviour
         if (sfx != null && clip != null) sfx.PlayOneShot(clip);
 
         if (endPanel != null) endPanel.SetActive(true);
+    }
+
+    // Counts this position and returns how many times it has appeared so far
+    int RecordPosition()
+    {
+        string key = board.PositionKey();
+        positionCounts.TryGetValue(key, out int count);
+        count++;
+        positionCounts[key] = count;
+        return count;
     }
 
     void PlaySound(AudioClip clip)
