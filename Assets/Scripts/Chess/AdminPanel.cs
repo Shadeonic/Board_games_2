@@ -121,4 +121,9 @@ public class AdminPanel : MonoBehaviour
                             "\nDepth: " + game.botDepth +
                             "\nTime: " + game.botMoveTimeMs + " ms";
     }
+
+    public void RemoveEnemyPieces()
+    {
+        game.AdminRemoveEnemyPieces();
+    }
 }

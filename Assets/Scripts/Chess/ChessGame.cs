@@ -727,4 +727,31 @@ public class ChessGame : MonoBehaviour
     {
         if (sfx != null && clip != null) sfx.PlayOneShot(clip);
     }
+
+    // ADMIN: removes the bot's queen, rooks, bishops and knights (king and pawns stay)
+    public void AdminRemoveEnemyPieces()
+    {
+        if (isAnimating || gameOver) return;   // not in the middle of a move
+
+        for (int x = 0; x < 8; x++)
+        {
+            for (int y = 0; y < 8; y++)
+            {
+                Piece p = board.squares[x, y];
+                if (p.IsEmpty || p.color != botColor) continue;
+                if (p.type == PieceType.King || p.type == PieceType.Pawn) continue;
+
+                board.squares[x, y] = new Piece();   // remove from the data
+                if (pieceObjects[x, y] != null)
+                {
+                    Destroy(pieceObjects[x, y]);       // and from the scene
+                    pieceObjects[x, y] = null;
+                }
+            }
+        }
+
+        positionCounts.Clear();   // a completely new position: old repetitions no longer count
+        RecordPosition();
+        ShowStatus("ADMIN: enemy pieces removed");
+    }
 }
