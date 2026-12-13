@@ -32,7 +32,13 @@ public class SceneChangerScript : MonoBehaviour
             yield return fadeScript.FadeOut(0.1f);
             saveLoadScript.SavePlayerData(charIndex, playerName, playerCount);
             SceneManager.LoadScene(2, LoadSceneMode.Single);
-        } else if (string.Equals(action, "menu", StringComparison.OrdinalIgnoreCase))
+        } else if (string.Equals(action, "chess", StringComparison.OrdinalIgnoreCase))
+        {
+            yield return fadeScript.FadeOut(0.1f);
+            saveLoadScript.SavePlayerData(charIndex, playerName, playerCount);
+            SceneManager.LoadScene(4, LoadSceneMode.Single);
+        }
+        else if (string.Equals(action, "menu", StringComparison.OrdinalIgnoreCase))
         {
             yield return fadeScript.FadeOut(0.1f);
             SceneManager.LoadScene(0, LoadSceneMode.Single);

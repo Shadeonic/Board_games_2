@@ -72,6 +72,17 @@ public class ChessGame : MonoBehaviour
         Debug.Log(board.Print());
         if (promotionPanel != null) promotionPanel.SetActive(false);
 
+        playAgainstBot = PlayerPrefs.GetInt("ChessMode", 0) == 0;
+
+        switch (PlayerPrefs.GetInt("ChessDifficulty", 1))
+        {
+            case 0:  botSkill = 2;  botDepth = 3;  botMoveTimeMs = 1000; break;   // Easy
+            case 2:  botSkill = 9;  botDepth = 8;  botMoveTimeMs = 1000; break;   // Hard
+            case 3:  botSkill = 15; botDepth = 15; botMoveTimeMs = 1000; break;   // Expert
+            case 4:  botSkill = 20; botDepth = 20; botMoveTimeMs = 1000; break;   // Deadly
+            default: botSkill = 5;  botDepth = 5;  botMoveTimeMs = 1000; break;   // Normal
+        }
+
         if (playAgainstBot)
             engineReady = engine != null && engine.StartEngine();   // false → bot plays random moves
 
