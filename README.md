@@ -63,7 +63,7 @@ Tiek saglabāta katra **tava** izspēle, gan uzvarēta, gan zaudēta. Botu rezul
 - **Spēles laiks** tiek skaitīts tikai tad, kad spēle notiek. Pauzes izvēlnē pavadītais laiks netiek skaitīts.
 - **Neveiksmīgie laukumi**: Nelabums, Bloķēts un Nāve (arī Noslēpuma laukums, kas pārvēršas par kādu no tiem). Vairoga bloķētie laukumi netiek skaitīti. Slidens nav neveiksmīgs laukums, jo tas pārvieto uz priekšu.
 
-**Piemērs:** uzvara 6 minūtēs (360 s) ar 3 neveiksmīgiem laukumiem → 1000 + 500 − 360 − 150 = **990 punkti**.
+**Piemērs:** uzvara 6 minūtēs (360 s) ar 3 neveiksmīgiem laukumiem → 2000 + 1000 − 180 − 150 = **2670 punkti**.
 
 ### Beigu ekrāns
 

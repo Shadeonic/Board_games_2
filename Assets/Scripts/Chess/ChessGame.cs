@@ -91,13 +91,9 @@ public class ChessGame : MonoBehaviour
     {
         startTime = Time.time;
         if (endPanel != null) endPanel.SetActive(false);
-        BuildTiles();
-        board.SetupStart();
-        RecordPosition();   // the starting position counts as the 1st appearance
-        SpawnPieces();
-        Debug.Log(board.Print());
         if (promotionPanel != null) promotionPanel.SetActive(false);
 
+        // 1) settings from the menu
         playAgainstBot = PlayerPrefs.GetInt("ChessMode", 0) == 0;
 
         switch (PlayerPrefs.GetInt("ChessDifficulty", 1))
@@ -109,13 +105,20 @@ public class ChessGame : MonoBehaviour
             default: botSkill = 5;  botDepth = 5;  botMoveTimeMs = 1000; break;   // Normal
         }
 
-        // which color do you play?
+        // 2) which color do you play?
         int colorChoice = PlayerPrefs.GetInt("ChessColor", 0);   // 0 White, 1 Random, 2 Black
         if (!playAgainstBot) colorChoice = 0;                    // 2 players: White sits at the camera
         if (colorChoice == 1) colorChoice = Random.Range(0, 2) == 0 ? 0 : 2;
 
         playerColor = colorChoice == 2 ? PieceColor.Black : PieceColor.White;
         botColor = ChessBoard.Opponent(playerColor);
+
+        // 3) only now build the board: SpawnKing needs playerColor to give YOU your character
+        BuildTiles();
+        board.SetupStart();
+        RecordPosition();   // the starting position counts as the 1st appearance
+        SpawnPieces();
+        Debug.Log(board.Print());
 
         if (cameraViews != null)
             cameraViews.JumpTo(playerColor == PieceColor.White ? 0 : 1);   // your side of the board
@@ -124,6 +127,7 @@ public class ChessGame : MonoBehaviour
             engineReady = engine != null && engine.StartEngine();   // false → bot plays random moves
 
         ShowStatus("White's turn");
+
         // if you play Black, the bot (White) makes the first move
         if (IsBotTurn) StartCoroutine(BotTurn());
     }
