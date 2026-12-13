@@ -64,8 +64,20 @@ public class ChessGame : MonoBehaviour
     PieceType chosenPromotion;            // set by the promotion buttons
     bool engineReady;
 
+    [Header("End of game")]
+    public GameObject endPanel;
+    public TMPro.TMP_Text endTitleText;
+    public TMPro.TMP_Text endInfoText;
+    public AudioSource sfx;
+    public AudioClip winSound, loseSound, drawSound;
+
+    float startTime;
+    int whiteMoves;   // your moves (you are White)
+
     void Start()
     {
+        startTime = Time.time;
+        if (endPanel != null) endPanel.SetActive(false);
         BuildTiles();
         board.SetupStart();
         SpawnPieces();
@@ -250,35 +262,35 @@ public class ChessGame : MonoBehaviour
     // Which square is under the mouse?
     // 1) if the mouse is on a piece (its collider) → that piece's square
     // 2) otherwise → the square on the floor, using an invisible flat plane at board height
-// Which square is under the mouse?
-public bool TryGetSquareUnderMouse(out Vector2Int square)
-{
-    square = default;
-    Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
-
-    bool hasFloor = TryGetFloorSquare(ray, out Vector2Int floorSquare);
-    bool hasPiece = TryGetPieceSquare(ray, out Vector2Int pieceSquare, out bool hitFlatCharacter);
-
-    // A flat character king stands in front of the tile you aimed at:
-    // if that tile is useful (a move target or your own piece), the tile wins
-    if (hasPiece && hasFloor && hitFlatCharacter && pieceSquare != floorSquare)
+    // Which square is under the mouse?
+    public bool TryGetSquareUnderMouse(out Vector2Int square)
     {
-        Piece floorPiece = board.squares[floorSquare.x, floorSquare.y];
-        bool floorIsOwnPiece = !floorPiece.IsEmpty && floorPiece.color == board.turn;
-        bool floorIsTarget = IsSelectedTarget(floorSquare);
-        bool pieceIsTarget = IsSelectedTarget(pieceSquare);
+        square = default;
+        Ray ray = Camera.main.ScreenPointToRay(Input.mousePosition);
 
-        if (!pieceIsTarget && (floorIsTarget || floorIsOwnPiece))
+        bool hasFloor = TryGetFloorSquare(ray, out Vector2Int floorSquare);
+        bool hasPiece = TryGetPieceSquare(ray, out Vector2Int pieceSquare, out bool hitFlatCharacter);
+
+        // A flat character king stands in front of the tile you aimed at:
+        // if that tile is useful (a move target or your own piece), the tile wins
+        if (hasPiece && hasFloor && hitFlatCharacter && pieceSquare != floorSquare)
         {
-            square = floorSquare;
-            return true;
-        }
-    }
+            Piece floorPiece = board.squares[floorSquare.x, floorSquare.y];
+            bool floorIsOwnPiece = !floorPiece.IsEmpty && floorPiece.color == board.turn;
+            bool floorIsTarget = IsSelectedTarget(floorSquare);
+            bool pieceIsTarget = IsSelectedTarget(pieceSquare);
 
-    if (hasPiece) { square = pieceSquare; return true; }
-    if (hasFloor) { square = floorSquare; return true; }
-    return false;
-}
+            if (!pieceIsTarget && (floorIsTarget || floorIsOwnPiece))
+            {
+                square = floorSquare;
+                return true;
+            }
+        }
+
+        if (hasPiece) { square = pieceSquare; return true; }
+        if (hasFloor) { square = floorSquare; return true; }
+        return false;
+    }
 
     // The square on the floor under the mouse (invisible flat plane at board height)
     bool TryGetFloorSquare(Ray ray, out Vector2Int square)
@@ -418,6 +430,7 @@ public bool TryGetSquareUnderMouse(out Vector2Int square)
 
         // 1) data first
         board.MakeMove(m);
+        if (piece.color == PieceColor.White) whiteMoves++;
 
         // 2) keep the visual twin in sync
         pieceObjects[capturedSquare.x, capturedSquare.y] = null;
@@ -525,11 +538,13 @@ public bool TryGetSquareUnderMouse(out Vector2Int square)
                 ShowStatus("CHECKMATE! " + other + " wins!");
                 MarkKingInCheck();
                 gameOver = true;
+                StartCoroutine(EndGame(state));
                 break;
 
             case GameState.Stalemate:
                 ShowStatus("STALEMATE! It's a draw.");
                 gameOver = true;
+                StartCoroutine(EndGame(state));
                 break;
 
             default:
@@ -593,5 +608,54 @@ public bool TryGetSquareUnderMouse(out Vector2Int square)
     {
         if (statusText != null) statusText.text = message;
         Debug.Log(message);
+    }
+
+    IEnumerator EndGame(GameState state)
+    {
+        yield return new WaitForSeconds(1.2f);   // let everyone see the final move
+
+        float time = Time.time - startTime;     // pause time doesn't count
+        string title, result;
+
+        if (state == GameState.Stalemate)
+        {
+            title = "DRAW";
+            result = "Draw";
+        }
+        else
+        {
+            PieceColor winner = ChessBoard.Opponent(board.turn);   // the side to move is the one mated
+            if (playAgainstBot)
+            {
+                bool youWon = winner != botColor;
+                title = youWon ? "YOU WIN!" : "YOU LOSE";
+                result = youWon ? "Win" : "Loss";
+            }
+            else
+            {
+                title = (winner == PieceColor.White ? "WHITE" : "BLACK") + " WINS!";
+                result = winner == PieceColor.White ? "Win" : "Loss";
+            }
+        }
+
+        string info = "Moves: " + whiteMoves + "\nTime: " + LeaderboardData.FormatTime(time);
+
+        // only games against the bot go to the leaderboard
+        if (playAgainstBot)
+        {
+            int difficulty = PlayerPrefs.GetInt("ChessDifficulty", 1);
+            int points = LeaderboardData.CalculateChessPoints(result, difficulty, whiteMoves);
+            LeaderboardData.AddChess(PlayerPrefs.GetString("PlayerName", "Player"), time, whiteMoves, result, difficulty);
+
+            info = "Difficulty: " + LeaderboardData.DifficultyNames[difficulty] + "\n" + info + "\nPoints: " + points;
+        }
+
+        if (endTitleText != null) endTitleText.text = title;
+        if (endInfoText != null) endInfoText.text = info;
+
+        AudioClip clip = result == "Win" ? winSound : result == "Loss" ? loseSound : drawSound;
+        if (sfx != null && clip != null) sfx.PlayOneShot(clip);
+
+        if (endPanel != null) endPanel.SetActive(true);
     }
 }
