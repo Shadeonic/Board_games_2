@@ -513,6 +513,20 @@ public class ChessGame : MonoBehaviour
         }
 
         Vector3 start = obj.transform.position;
+
+        // face the walking direction (same idea as PlayerPiece.StepTo in Circus)
+        SpriteRenderer body = obj.GetComponent<SpriteRenderer>();   // the character's own picture
+        if (body != null && Camera.main != null)
+        {
+            PlayerPiece circus = obj.GetComponent<PlayerPiece>();     // disabled, but we can still read its settings
+            bool facesRight = circus == null || circus.spriteFacesRight;
+
+            Vector3 dir = end - start;
+            float screenX = Camera.main.transform.InverseTransformDirection(dir).x;
+            if (Mathf.Abs(screenX) > 0.01f)
+                body.flipX = facesRight ? screenX < 0 : screenX > 0;
+        }
+
         float t = 0f;
 
         while (t < 1f)
