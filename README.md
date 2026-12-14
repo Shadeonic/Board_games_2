@@ -80,7 +80,7 @@ Kad kāds sasniedz finišu, beigu ekrānā redzams:
 
 Klasisks šahs 2.5D vidē. Tavs izvēlētais tēls ir **baltais karalis**, kas pa galdiņu staigā un reaģē uz šahu, bet pretinieks ir **Stockfish** šaha dzinējs ar 5 grūtības līmeņiem vai otrs spēlētājs pie tā paša datora.
 
-![Šaha pārskats](https://github.com/user-attachments/assets/075d89f4-b924-4b5e-ac08-b11f864d724c)
+![Šaha pārskats](https://github.com/user-attachments/assets/19b4b4d1-09c7-4500-93a1-c8b66e57abad)
 
 ## Kā spēlēt
 
@@ -105,7 +105,7 @@ Klasisks šahs 2.5D vidē. Tavs izvēlētais tēls ir **baltais karalis**, kas p
 | `Tab` | Nākamais kameras skats |
 | `Esc` | Pauze / turpināt |
 
-![Bultas un atzīmes](https://github.com/user-attachments/assets/a4de953a-1d30-4926-bca3-feb67b164266)
+![Bultas un atzīmes](https://github.com/user-attachments/assets/8b123e32-3c8f-4b1b-8684-fe0fb04687d3)
 
 ---
 
@@ -132,7 +132,7 @@ Spēlē ir realizēti **visi** šaha noteikumi:
 
 Ja gājiens vienlaikus ir mats un sasniedz 50 gājienu vai atkārtošanās robežu, **mats uzvar**, jo tas tiek pārbaudīts pirmais.
 
-![Bandinieka pārvēršana](https://github.com/user-attachments/assets/0562360b-83b6-45cb-b06b-cfae71b1e3ca)
+![Bandinieka pārvēršana](https://github.com/user-attachments/assets/72f4f0ad-0f7d-4d4e-a28f-fd722a6b78b1)
 
 ---
 
